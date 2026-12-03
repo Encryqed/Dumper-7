@@ -49,6 +49,10 @@ Interface:
 		-
 		- std::pair<const void*, int32_t> IterateVTableFunctions(void** VTable, const std::function<bool(const uint8_t* Addr, int32_t Index)>& CallBackForEachFunc, int32_t NumFunctions = 0x150, int32_t OffsetFromStart = 0x0)
 		-
+		- bool ExecuteOnWindowThread(const char* WindowClassName, const std::function<void()>& Callback)
+		-
+		- int32_t GetMemoryUsagePercent()
+		-
 */
 
 // Purposefully opaque section-handle, must be obtained from function-call
@@ -141,6 +145,18 @@ namespace PlatformWindows
 	const void* GetAddressOfImportedFunctionFromAnyModule(const char* ModuleToImportFrom, const char* SearchFunctionName);
 
 	const void* GetAddressOfExportedFunction(const char* SearchModuleName, const char* SearchFunctionName);
+
+	/*
+	* Runs 'Callback' on the thread that owns this process's window of class 'WindowClassName' and waits until it has finished.
+	*
+	* The callback is ran from that thread's message loop through a WH_GETMESSAGE hook, so no code or vtables are patched.
+	* Hooking a virtual function like UGameViewportClient::PostRender or UGameEngine::Tick would need a vtable index that differs
+	* between games and engine versions, and breaks with game updates. Every UE game on Windows pumps window messages on its game thread.
+	* Don't call this from the window's own thread.
+	*/
+	bool ExecuteOnWindowThread(const char* WindowClassName, const std::function<void()>& Callback);
+
+	int32_t GetMemoryUsagePercent();
 
 	template<bool bShouldResolve32BitJumps = true>
 	std::pair<const void*, int32_t> IterateVTableFunctions(void** VTable, const std::function<bool(const uint8_t* Address, int32_t Index)>&CallBackForEachFunc, int32_t NumFunctions = 0x150, int32_t OffsetFromStart = 0x0);
