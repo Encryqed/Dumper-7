@@ -26,6 +26,15 @@ namespace Settings
 		/* Whether to unload the dumper after generation instead of waiting for F6. */
 		inline bool bShouldAutoUnload = false;
 
+		/*
+		* Whether to load every Blueprint, UserDefinedStruct and UserDefinedEnum listed in the AssetRegistry before generating.
+		*
+		* Normally only what the current level has loaded is in GObjects, so most Blueprints are missing from the SDK.
+		* The game is frozen until generation finished and uses a lot more memory while doing so, be careful!.
+		* P.S there is a safety check for your ram.
+		*/
+		inline bool bLoadAllBlueprints = true;
+
 		void Load();
 		void DelayDumperStart();
 	};
