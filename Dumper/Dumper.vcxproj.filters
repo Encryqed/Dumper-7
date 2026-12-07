@@ -65,6 +65,9 @@
     <ClCompile Include="Engine\Private\Unreal\UnrealTypes.cpp">
       <Filter>Engine\Private\Unreal</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Private\Unreal\BlueprintLoader.cpp">
+      <Filter>Engine\Private\Unreal</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Private\OffsetFinder\OffsetFinder.cpp">
       <Filter>Engine\Private\OffsetFinder</Filter>
     </ClCompile>
@@ -245,6 +248,9 @@
       <Filter>Engine\Public\Unreal</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Public\Unreal\UnrealTypes.h">
+      <Filter>Engine\Public\Unreal</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Public\Unreal\BlueprintLoader.h">
       <Filter>Engine\Public\Unreal</Filter>
     </ClInclude>
     <ClInclude Include="TmpUtils.h">

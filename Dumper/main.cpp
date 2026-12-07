@@ -10,6 +10,9 @@
 
 #include "Generators/Generator.h"
 
+#include "Unreal/BlueprintLoader.h"
+#include "Platform.h"
+
 enum class EFortToastType : uint8
 {
     Default                                  = 0,
@@ -18,6 +21,23 @@ enum class EFortToastType : uint8
     Lock                                     = 3,
     EFortToastType_MAX                       = 4,
 };
+
+void GenerateSDK()
+{
+	Generator::InitInternal();
+
+	FetchGameNameAndVersion();
+
+	std::cerr << "GameName: " << Settings::Generator::GameName << "\n";
+	std::cerr << "GameVersion: " << Settings::Generator::GameVersion << "\n\n";
+
+	std::cerr << "FolderName: " << (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName) << "\n\n";
+
+	Generator::Generate<CppGenerator>();
+	Generator::Generate<MappingGenerator>();
+	Generator::Generate<IDAMappingGenerator>();
+	Generator::Generate<DumpspaceGenerator>();
+}
 
 DWORD MainThread(HMODULE Module)
 {
@@ -37,19 +57,27 @@ DWORD MainThread(HMODULE Module)
 	auto DumpStartTime = std::chrono::high_resolution_clock::now();
 
 	Generator::InitEngineCore();
-	Generator::InitInternal();
 
-	FetchGameNameAndVersion();
+	/*
+	* Loaded blueprints aren't rooted. Garbage collection only runs on the game thread, which is blocked until generation finished.
+	*
+	* The game thread is the thread owning the game window, "UnrealWindow" is the window-class used by every UE game.
+	*/
+	auto LoadBlueprintsAndGenerateSDK = []() -> void
+	{
+		BlueprintLoader::LoadAll();
+		GenerateSDK();
+	};
 
-	std::cerr << "GameName: " << Settings::Generator::GameName << "\n";
-	std::cerr << "GameVersion: " << Settings::Generator::GameVersion << "\n\n";
-
-	std::cerr << "FolderName: " << (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName) << "\n\n";
-
-	Generator::Generate<CppGenerator>();
-	Generator::Generate<MappingGenerator>();
-	Generator::Generate<IDAMappingGenerator>();
-	Generator::Generate<DumpspaceGenerator>();
+	if (!Settings::Config::bLoadAllBlueprints)
+	{
+		GenerateSDK();
+	}
+	else if (!Platform::ExecuteOnWindowThread("UnrealWindow", LoadBlueprintsAndGenerateSDK))
+	{
+		std::cerr << "Dumper-7: The game window wasn't found, generating the SDK without loading blueprints!\n\n";
+		GenerateSDK();
+	}
 
 	auto DumpFinishTime = std::chrono::high_resolution_clock::now();
 

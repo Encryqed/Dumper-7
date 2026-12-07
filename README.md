@@ -95,6 +95,12 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
   - If non-zero the dumper unloads itself after generation, instead of waiting for F6.
 - **ExecuteSDKTestScript:**
   - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation.
+- **LoadAllBlueprints:**
+  - If non-zero, every Blueprint, UserDefinedStruct and UserDefinedEnum listed in the AssetRegistry is loaded before generation. Normally only what the current level has loaded ends up in the SDK.
+  - The game is frozen until generation finished and uses a lot more memory while doing so.
+  - Loading stops once GObjects is 90% full, or once 95% of the available memory (RAM + page file) is in use, since running out of either crashes the game. VRAM isn't checked.
+  - If the game crashes while loading a package, that package is added to `BlueprintLoaderBlocklist.txt` in the SDKGenerationPath and skipped on the next run. You can also add packages to it yourself, one per line.
+  - Requires UE4.17 or newer.
 
 
 ### Example:

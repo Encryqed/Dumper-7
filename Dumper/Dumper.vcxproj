@@ -308,6 +308,7 @@
     <ClCompile Include="Engine\Private\OffsetFinder\Offsets.cpp" />
     <ClCompile Include="Engine\Private\Unreal\UnrealObjects.cpp" />
     <ClCompile Include="Engine\Private\Unreal\UnrealTypes.cpp" />
+    <ClCompile Include="Engine\Private\Unreal\BlueprintLoader.cpp" />
     <ClCompile Include="Generator\Private\Generators\IDAMappingGenerator.cpp" />
     <ClInclude Include="Generator\Public\SharedPredefinedMembers.h" />
     <ClInclude Include="Generator\Public\Generators\IDAMappingLayouts.h" />
@@ -366,6 +367,7 @@
     <ClInclude Include="Engine\Public\Unreal\UnrealContainers.h" />
     <ClInclude Include="Engine\Public\Unreal\UnrealObjects.h" />
     <ClInclude Include="Engine\Public\Unreal\UnrealTypes.h" />
+    <ClInclude Include="Engine\Public\Unreal\BlueprintLoader.h" />
     <ClInclude Include="Utils\Encoding\UtfN.hpp" />
     <ClInclude Include="Utils\Utils.h" />
     <ClInclude Include="Generator\Public\Wrappers\StructWrapper.h" />

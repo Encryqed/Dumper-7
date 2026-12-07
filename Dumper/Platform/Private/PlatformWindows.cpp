@@ -110,6 +110,17 @@ namespace
 		UNICODE_STRING BaseDllName;
 	};
 
+	struct SYSTEM_PAGEFILE_INFORMATION_EX
+	{
+		ULONG NextEntryOffset;
+		ULONG TotalSize;
+		ULONG TotalInUse;
+		ULONG PeakUsage;
+		UNICODE_STRING PageFileName;
+		ULONG MinimumSize;
+		ULONG MaximumSize;
+	};
+
 	inline _TEB* _NtCurrentTeb()
 	{
 #if defined(_WIN64)
@@ -330,6 +341,65 @@ namespace
 	bool IsInAnySection(const void* Address, const DWORD OptionalRequiredCharacteristics = 0)
 	{
 		return IsInAnySection(reinterpret_cast<uintptr_t>(Address), OptionalRequiredCharacteristics);
+	}
+
+
+	/* State shared between ExecuteOnWindowThread and WindowThreadMessageHook, which is called on the thread owning the window */
+	UINT WindowThreadMessage = 0x0;
+	const std::function<void()>* WindowThreadCallback = nullptr;
+	HANDLE WindowThreadCallbackFinishedEvent = nullptr;
+
+	LRESULT CALLBACK WindowThreadMessageHook(int Code, WPARAM RemoveFlag, LPARAM MessagePtr)
+	{
+		const MSG* Message = reinterpret_cast<const MSG*>(MessagePtr);
+
+		/* Only handle our message once it's removed from the queue. The callback might pump messages itself, so the callback is reset before calling it. */
+		if (Code == HC_ACTION && RemoveFlag == PM_REMOVE && Message->message == WindowThreadMessage && WindowThreadCallback)
+		{
+			const std::function<void()>* Callback = std::exchange(WindowThreadCallback, nullptr);
+
+			(*Callback)();
+
+			SetEvent(WindowThreadCallbackFinishedEvent);
+		}
+
+		return CallNextHookEx(nullptr, Code, RemoveFlag, MessagePtr);
+	}
+
+
+	/* How many bytes the page files can still grow by. A growing page file raises the commit limit. */
+	uint64_t GetPageFileGrowthRoom()
+	{
+		constexpr ULONG SystemPageFileInformationEx = 144;
+
+		using NtQuerySystemInformationType = LONG(NTAPI*)(ULONG SystemInformationClass, PVOID SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength);
+		static const auto NtQuerySystemInformation = reinterpret_cast<NtQuerySystemInformationType>(GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQuerySystemInformation"));
+
+		alignas(SYSTEM_PAGEFILE_INFORMATION_EX) uint8_t Buffer[0x1000];
+		ULONG ReturnLength = 0x0;
+
+		if (!NtQuerySystemInformation || NtQuerySystemInformation(SystemPageFileInformationEx, Buffer, sizeof(Buffer), &ReturnLength) < 0 || ReturnLength == 0x0)
+			return 0x0;
+
+		SYSTEM_INFO SystemInfo;
+		GetSystemInfo(&SystemInfo);
+
+		uint64_t GrowthRoomInPages = 0x0;
+
+		for (const uint8_t* EntryAddress = Buffer; ; )
+		{
+			const SYSTEM_PAGEFILE_INFORMATION_EX* Entry = reinterpret_cast<const SYSTEM_PAGEFILE_INFORMATION_EX*>(EntryAddress);
+
+			if (Entry->MaximumSize > Entry->TotalSize)
+				GrowthRoomInPages += Entry->MaximumSize - Entry->TotalSize;
+
+			if (Entry->NextEntryOffset == 0x0)
+				break;
+
+			EntryAddress += Entry->NextEntryOffset;
+		}
+
+		return GrowthRoomInPages * SystemInfo.dwPageSize;
 	}
 }
 
@@ -596,6 +666,67 @@ const void* PlatformWindows::GetAddressOfExportedFunction(const char* SearchModu
 	}
 
 	return nullptr;
+}
+
+bool PlatformWindows::ExecuteOnWindowThread(const char* WindowClassName, const std::function<void()>& Callback)
+{
+	HWND Window = nullptr;
+	DWORD WindowThreadId = 0x0;
+
+	/* Find the first top-level window with this class that belongs to the current process */
+	for (Window = FindWindowExA(nullptr, nullptr, WindowClassName, nullptr); Window; Window = FindWindowExA(nullptr, Window, WindowClassName, nullptr))
+	{
+		DWORD WindowProcessId = 0x0;
+		WindowThreadId = GetWindowThreadProcessId(Window, &WindowProcessId);
+
+		if (WindowProcessId == GetCurrentProcessId())
+			break;
+	}
+
+	if (!Window || WindowThreadId == GetCurrentThreadId())
+		return false;
+
+	WindowThreadCallbackFinishedEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
+	if (!WindowThreadCallbackFinishedEvent)
+		return false;
+
+	WindowThreadMessage = RegisterWindowMessageA("Dumper-7::ExecuteOnWindowThread");
+	WindowThreadCallback = &Callback;
+
+	/* WH_GETMESSAGE hooks are called on the hooked thread whenever it retrieves a message from its queue */
+	HHOOK Hook = SetWindowsHookExA(WH_GETMESSAGE, WindowThreadMessageHook, nullptr, WindowThreadId);
+
+	const bool bPostedMessage = Hook && PostMessageA(Window, WindowThreadMessage, 0x0, 0x0);
+
+	if (bPostedMessage)
+		WaitForSingleObject(WindowThreadCallbackFinishedEvent, INFINITE);
+
+	if (Hook)
+		UnhookWindowsHookEx(Hook);
+
+	CloseHandle(WindowThreadCallbackFinishedEvent);
+
+	WindowThreadCallback = nullptr;
+	WindowThreadCallbackFinishedEvent = nullptr;
+
+	return bPostedMessage;
+}
+
+int32_t PlatformWindows::GetMemoryUsagePercent()
+{
+	MEMORYSTATUSEX MemoryStatus = { .dwLength = sizeof(MEMORYSTATUSEX) };
+	if (!GlobalMemoryStatusEx(&MemoryStatus))
+		return 0;
+
+	const uint64_t UsedCommit = MemoryStatus.ullTotalPageFile - MemoryStatus.ullAvailPageFile;
+	const uint64_t MaxCommit = MemoryStatus.ullTotalPageFile + GetPageFileGrowthRoom();
+
+	const uint64_t UsedAddressSpace = MemoryStatus.ullTotalVirtual - MemoryStatus.ullAvailVirtual;
+
+	const uint64_t CommitUsagePercent = UsedCommit * 100 / MaxCommit;
+	const uint64_t AddressSpaceUsagePercent = UsedAddressSpace * 100 / MemoryStatus.ullTotalVirtual;
+
+	return static_cast<int32_t>(CommitUsagePercent > AddressSpaceUsagePercent ? CommitUsagePercent : AddressSpaceUsagePercent);
 }
 
 template<bool bShouldResolve32BitJumps>
