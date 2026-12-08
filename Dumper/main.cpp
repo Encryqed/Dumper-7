@@ -46,10 +46,14 @@ DWORD MainThread(HMODULE Module)
 
 	std::cerr << "FolderName: " << (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName) << "\n\n";
 
-	Generator::Generate<CppGenerator>();
-	Generator::Generate<MappingGenerator>();
-	Generator::Generate<IDAMappingGenerator>();
-	Generator::Generate<DumpspaceGenerator>();
+	if (Settings::Config::bGenerateCppSDK)
+		Generator::Generate<CppGenerator>();
+	if (Settings::Config::bGenerateMappings)
+		Generator::Generate<MappingGenerator>();
+	if (Settings::Config::bGenerateIDAMappings)
+		Generator::Generate<IDAMappingGenerator>();
+	if (Settings::Config::bGenerateDumpspace)
+		Generator::Generate<DumpspaceGenerator>();
 
 	auto DumpFinishTime = std::chrono::high_resolution_clock::now();
 
@@ -57,7 +61,7 @@ DWORD MainThread(HMODULE Module)
 
 	std::cerr << "\n\nGenerating SDK took (" << DumpTime.count() << "ms)\n\n\n";
 
-	if (Settings::Debug::bExecuteSDKTestScript)
+	if (Settings::Config::bGenerateCppSDK && Settings::Debug::bExecuteSDKTestScript)
 	{
 		/* Executes a python script to test if the SDK compiles correctly. */
 		CppGenerator::ExecuteSDKCompilationTestScript();
