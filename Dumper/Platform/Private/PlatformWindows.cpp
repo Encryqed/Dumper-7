@@ -849,6 +849,53 @@ inline void* PlatformWindows::FindStringInRange(const CharType* RefStr, const ui
 
 
 
+const void* PlatformWindows::ResolveFunctionStart(const void* CodeAddress)
+{
+#if defined(_WIN64)
+	if (!CodeAddress)
+		return nullptr;
+
+	DWORD64 ImageBase = 0;
+	PRUNTIME_FUNCTION FunctionEntry = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(CodeAddress), &ImageBase, nullptr);
+	if (!FunctionEntry)
+		return nullptr;
+
+	struct UnwindInfoHeader
+	{
+		uint8_t VersionAndFlags;
+		uint8_t SizeOfProlog;
+		uint8_t CountOfCodes;
+		uint8_t FrameRegisterAndOffset;
+	};
+
+	constexpr uint8_t UnwFlagChainInfoMask = 0x20;
+	constexpr int MaxUnwindChainDepth = 16;
+
+	for (int ChainDepth = 0; ChainDepth < MaxUnwindChainDepth; ++ChainDepth)
+	{
+		const uintptr_t UnwindInfoAddr = static_cast<uintptr_t>(ImageBase) + FunctionEntry->UnwindData;
+		if (IsBadReadPtr(reinterpret_cast<void*>(UnwindInfoAddr)))
+			break;
+
+		const auto* Header = reinterpret_cast<const UnwindInfoHeader*>(UnwindInfoAddr);
+		if (!(Header->VersionAndFlags & UnwFlagChainInfoMask))
+			break;
+
+		const uint32_t AlignedCodeCount = (Header->CountOfCodes + 1u) & ~1u;
+		const uintptr_t ChainedEntryAddr = UnwindInfoAddr + sizeof(UnwindInfoHeader) + AlignedCodeCount * sizeof(uint16_t);
+		if (IsBadReadPtr(reinterpret_cast<void*>(ChainedEntryAddr)))
+			break;
+
+		FunctionEntry = reinterpret_cast<PRUNTIME_FUNCTION>(ChainedEntryAddr);
+	}
+
+	return reinterpret_cast<const void*>(static_cast<uintptr_t>(ImageBase) + FunctionEntry->BeginAddress);
+#else
+	(void)CodeAddress;
+	return nullptr;
+#endif
+}
+
 /*
 * The compiler won't generate functions for a specific template type unless it's used in the .cpp file corresponding to the
 * header it was declatred in.
