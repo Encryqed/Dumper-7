@@ -382,11 +382,43 @@ void OffsetFinder::InitFNameSettings()
 	}
 }
 
+static std::pair<UEObject, UEProperty> FindAnyNameProperty()
+{
+	for (UEObject Obj : ObjectArray())
+	{
+		if (!Obj.IsA(EClassCastFlags::Struct))
+			continue;
+
+		for (UEProperty Prop : Obj.Cast<UEStruct>().GetProperties())
+		{
+			if (Prop.IsA(EClassCastFlags::NameProperty))
+				return { Obj, Prop };
+		}
+	}
+
+	return { nullptr, nullptr };
+}
+
 void OffsetFinder::PostInitFNameSettings()
 {
 	const UEClass PlayerStart = ObjectArray::FindClassFast("PlayerStart");
+	UEObject SampleObj = PlayerStart;
+	UEProperty NameProp = PlayerStart ? PlayerStart.FindMember("PlayerStartTag") : nullptr;
 
-	const int32 FNameSize = PlayerStart.FindMember("PlayerStartTag").GetSize();
+	if (!NameProp)
+	{
+		const auto [FoundObj, FoundProp] = FindAnyNameProperty();
+		SampleObj = FoundObj;
+		NameProp = FoundProp;
+	}
+
+	if (!NameProp)
+	{
+		std::cerr << "Dumper-7: Warning, could not find any NameProperty in PostInitFNameSettings()!\n";
+		return;
+	}
+
+	const int32 FNameSize = NameProp.GetSize();
 
 	/* Nothing to do for us, everything is fine! */
 	if (Off::InSDK::Name::FNameSize == FNameSize)
@@ -395,7 +427,7 @@ void OffsetFinder::PostInitFNameSettings()
 	/* We've used the wrong FNameSize to determine the offset of FField::Flags. Substract the old, wrong, size and add the new one.*/
 	Off::FField::Flags = (Off::FField::Flags - Off::InSDK::Name::FNameSize) + FNameSize;
 
-	const uint8* NameAddress = static_cast<const uint8*>(PlayerStart.GetFName().GetAddress());
+	const uint8* NameAddress = static_cast<const uint8*>(SampleObj.GetFName().GetAddress());
 
 	const int32 FNameFirstInt /* ComparisonIndex */ = *reinterpret_cast<const int32*>(NameAddress);
 	const int32 FNameSecondInt /* [Number/DisplayIndex] */ = *reinterpret_cast<const int32*>(NameAddress + 0x4);
