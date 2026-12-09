@@ -93,6 +93,14 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
   - Write the dumper's output to this file instead of the console.
 - **ShouldAutoUnload:**
   - If non-zero the dumper unloads itself after generation, instead of waiting for F6.
+- **ExitProcessAfterDump:**
+  - If non-zero the dumper terminates the target process after generation completes (useful for automated CLI workflows). Defaults to `0`.
+- **WaitForEngineInit:**
+  - If non-zero, waits until Unreal Engine has initialized `GObjects`, registered core `/Script/Engine` classes, and spawned a live instance of `WaitForClass` before generating. Enables injecting `Dumper-7.dll` into a `CREATE_SUSPENDED` process (including headless / `-nullrhi` runs) before `WinMain`. Defaults to `0`.
+- **WaitForClass:**
+  - Unreal class name to wait for a live (non-CDO) instance of when `WaitForEngineInit` is enabled. Defaults to `PlayerController` (use e.g. `GameModeBase` for dedicated servers, a custom Blueprint class like `WBP_MainMenu_C`, or set empty `WaitForClass=` to stop right after `/Script/Engine` registration).
+- **EngineReadyTimeoutMs:**
+  - Maximum total time in milliseconds to wait when `WaitForEngineInit` is enabled (`0` = no timeout). Defaults to `120000`.
 - **ExecuteSDKTestScript:**
   - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation.
 
