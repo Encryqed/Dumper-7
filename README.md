@@ -95,6 +95,10 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
   - If non-zero the dumper unloads itself after generation, instead of waiting for F6.
 - **ExecuteSDKTestScript:**
   - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation.
+- **DumpOnGameThread:**
+  - If non-zero, hooks `UGameEngine::Tick` for a single Game Thread frame so generation runs synchronously on UE's Game Thread (preventing concurrent GC/`GUObjectArray` mutations). Falls back to the background thread if `Tick` does not fire within `GameThreadHookTimeoutMs`. Defaults to `0`.
+- **GameThreadHookTimeoutMs:**
+  - Maximum total time in milliseconds to wait for a Game Thread tick when `DumpOnGameThread=1`. Defaults to `30000`.
 
 
 ### Example:
