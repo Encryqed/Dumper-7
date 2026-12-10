@@ -219,6 +219,11 @@ void Settings::Config::Load(void* Module)
 	bShouldAutoUnload = GetPrivateProfileIntA("Settings", "ShouldAutoUnload", bShouldAutoUnload, ConfigPath) != 0;
 	Settings::Debug::bExecuteSDKTestScript = GetPrivateProfileIntA("Settings", "ExecuteSDKTestScript", Settings::Debug::bExecuteSDKTestScript, ConfigPath) != 0;
 
+	bGenerateCppSDK = GetPrivateProfileIntA("Settings", "GenerateCppSDK", bGenerateCppSDK, ConfigPath) != 0;
+	bGenerateMappings = GetPrivateProfileIntA("Settings", "GenerateMappings", bGenerateMappings, ConfigPath) != 0;
+	bGenerateIDAMappings = GetPrivateProfileIntA("Settings", "GenerateIDAMappings", bGenerateIDAMappings, ConfigPath) != 0;
+	bGenerateDumpspace = GetPrivateProfileIntA("Settings", "GenerateDumpspace", bGenerateDumpspace, ConfigPath) != 0;
+
 	char LogFilePath[256] = {};
 	GetPrivateProfileStringA("Settings", "LogFilePath", "", LogFilePath, sizeof(LogFilePath), ConfigPath);
 

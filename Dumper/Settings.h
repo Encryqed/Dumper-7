@@ -26,6 +26,12 @@ namespace Settings
 		/* Whether to unload the dumper after generation instead of waiting for F6. */
 		inline bool bShouldAutoUnload = false;
 
+		/* Which generators to run. All default to true. */
+		inline bool bGenerateCppSDK = true;
+		inline bool bGenerateMappings = true;
+		inline bool bGenerateIDAMappings = true;
+		inline bool bGenerateDumpspace = true;
+
 		void Load(void* Module = nullptr);
 		void DelayDumperStart();
 	};

@@ -94,7 +94,15 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
 - **ShouldAutoUnload:**
   - If non-zero the dumper unloads itself after generation, instead of waiting for F6.
 - **ExecuteSDKTestScript:**
-  - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation.
+  - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation (only when `GenerateCppSDK` is enabled).
+- **GenerateCppSDK:**
+  - If `0`, skips generating the C++ SDK. Defaults to `1`.
+- **GenerateMappings:**
+  - If `0`, skips generating the `.usmap` mapping file. Defaults to `1`.
+- **GenerateIDAMappings:**
+  - If `0`, skips generating IDA mapping files. Defaults to `1`.
+- **GenerateDumpspace:**
+  - If `0`, skips generating Dumpspace files. Defaults to `1`.
 
 
 ### Example:
