@@ -204,7 +204,15 @@ void Settings::Config::Load()
 	}
 
 	bShouldAutoUnload = GetPrivateProfileIntA("Settings", "ShouldAutoUnload", bShouldAutoUnload, ConfigPath) != 0;
+	bExitProcessAfterDump = GetPrivateProfileIntA("Settings", "ExitProcessAfterDump", bExitProcessAfterDump, ConfigPath) != 0;
 	Settings::Debug::bExecuteSDKTestScript = GetPrivateProfileIntA("Settings", "ExecuteSDKTestScript", Settings::Debug::bExecuteSDKTestScript, ConfigPath) != 0;
+
+	bWaitForEngineInit = GetPrivateProfileIntA("Settings", "WaitForEngineInit", bWaitForEngineInit, ConfigPath) != 0;
+	EngineReadyTimeoutMs = max(static_cast<int>(GetPrivateProfileIntA("Settings", "EngineReadyTimeoutMs", EngineReadyTimeoutMs, ConfigPath)), 0);
+
+	char WaitForClassBuf[256] = {};
+	GetPrivateProfileStringA("Settings", "WaitForClass", WaitForClass.c_str(), WaitForClassBuf, sizeof(WaitForClassBuf), ConfigPath);
+	WaitForClass = WaitForClassBuf;
 
 	char LogFilePath[256] = {};
 	GetPrivateProfileStringA("Settings", "LogFilePath", "", LogFilePath, sizeof(LogFilePath), ConfigPath);

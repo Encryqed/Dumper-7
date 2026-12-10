@@ -166,7 +166,20 @@ bool IsAddressValidGObjects(const uintptr_t Address, const FChunkedFixedUObjectA
 			return false;
 	}
 
-	return true;
+	/* Verify the first chunk contains a UObject* with a VTable inside a loaded module to avoid false positives in .data. */
+	const uint8_t* FirstChunk = static_cast<const uint8_t*>(ObjectsPtrButDecrypted[0]);
+	for (int Offset = 0x0; Offset < 0x20; Offset += 4)
+	{
+		const void* CandidateObj = *reinterpret_cast<void* const*>(FirstChunk + Offset);
+		if (CandidateObj && !Platform::IsBadReadPtr(CandidateObj))
+		{
+			const void* CandidateVft = *reinterpret_cast<void* const*>(CandidateObj);
+			if (CandidateVft && Platform::IsAddressInAnyModule(CandidateVft))
+				return true;
+		}
+	}
+
+	return false;
 }
 
 
@@ -208,9 +221,12 @@ void ObjectArray::InitDecryption(uint8_t* (*DecryptionFunction)(void* ObjPtr), c
 
 
 /* We don't speak about this function... */
-void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
+bool ObjectArray::TryInit(bool bScanAllMemory, const char* const ModuleName, bool bQuiet)
 {
-	if (!bScanAllMemory)
+	if (GObjects != nullptr)
+		return true;
+
+	if (!bScanAllMemory && !bQuiet)
 	{
 		std::cerr << "\nDumper-7 by me, you & him\n\n\n";
 		std::cerr << "Searching for GObjects...\n\n";
@@ -266,7 +282,9 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 	}
 	else
 	{
-		GObjectsAddress = Platform::IterateSectionWithCallback(Platform::GetSectionInfo(".data"), IsAddressValidGObjects, 0x4, 0x50);
+		const SectionInfo DataSection = Platform::GetSectionInfo(".data");
+		if (DataSection.IsValid())
+			GObjectsAddress = Platform::IterateSectionWithCallback(DataSection, IsAddressValidGObjects, 0x4, 0x50);
 	}
 
 
@@ -330,16 +348,20 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 			ObjectArray::InitializeFUObjectItem(*reinterpret_cast<uint8_t**>(ChunksPtr));
 		}
 
-		return;
+		return true;
 	}
 
 	if (!bScanAllMemory)
 	{
-		ObjectArray::Init(true);
-		return;
+		return ObjectArray::TryInit(true, ModuleName, bQuiet);
 	}
 
-	if (GObjects == nullptr)
+	return false;
+}
+
+void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
+{
+	if (!ObjectArray::TryInit(bScanAllMemory, ModuleName, false))
 	{
 		std::cerr << "\nGObjects couldn't be found, please overwrite the offset in Generator.cpp.\n\n\n";
 		Sleep(10000);

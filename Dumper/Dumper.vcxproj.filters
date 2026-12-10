@@ -50,6 +50,9 @@
     <ClCompile Include="Generator\Private\Generators\DumpspaceGenerator.cpp">
       <Filter>Generator\Private\Generators</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Private\EngineWaiter.cpp">
+      <Filter>Engine\Private</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Private\OffsetFinder\Offsets.cpp">
       <Filter>Engine\Private\OffsetFinder</Filter>
     </ClCompile>
@@ -222,6 +225,9 @@
     </ClInclude>
     <ClInclude Include="Utils\Utils.h">
       <Filter>Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Public\EngineWaiter.h">
+      <Filter>Engine\Public</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Public\Unreal\UnrealContainers.h">
       <Filter>Engine\Public\Unreal</Filter>

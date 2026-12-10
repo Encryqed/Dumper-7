@@ -26,6 +26,14 @@ namespace Settings
 		/* Whether to unload the dumper after generation instead of waiting for F6. */
 		inline bool bShouldAutoUnload = false;
 
+		/* Whether to terminate the target process after generation completes. */
+		inline bool bExitProcessAfterDump = false;
+
+		/* Pre-start (CREATE_SUSPENDED) injection support: wait until UE initializes before dumping. */
+		inline bool bWaitForEngineInit = false;
+		inline int EngineReadyTimeoutMs = 120000;
+		inline std::string WaitForClass = "PlayerController";
+
 		void Load();
 		void DelayDumperStart();
 	};

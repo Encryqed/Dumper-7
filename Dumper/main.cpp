@@ -9,6 +9,7 @@
 #include "Generators/DumpspaceGenerator.h"
 
 #include "Generators/Generator.h"
+#include "EngineWaiter.h"
 
 enum class EFortToastType : uint8
 {
@@ -32,6 +33,14 @@ DWORD MainThread(HMODULE Module)
 
 	Settings::Config::Load();
 	Settings::Config::DelayDumperStart();
+
+	if (Settings::Config::bWaitForEngineInit)
+	{
+		if (!EngineWaiter::WaitForEngineReady())
+		{
+			std::cerr << "EngineWaiter timed out before engine became ready; proceeding anyway...\n";
+		}
+	}
 
 	std::cerr << "Started Generation [Dumper-7]!\n";
 	auto DumpStartTime = std::chrono::high_resolution_clock::now();
@@ -63,6 +72,14 @@ DWORD MainThread(HMODULE Module)
 		CppGenerator::ExecuteSDKCompilationTestScript();
 	}
 
+	if (Settings::Config::bExitProcessAfterDump)
+	{
+		std::cerr << "\nExiting process [Dumper-7]\n";
+		std::cerr.flush();
+		fflush(stderr);
+		TerminateProcess(GetCurrentProcess(), 0);
+	}
+
 	std::cerr << "\n\nPress F6 to unload\n\n\n";
 
 	while (true)
@@ -92,6 +109,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
 	switch (reason)
 	{
 	case DLL_PROCESS_ATTACH:
+		DisableThreadLibraryCalls(hModule);
 		CreateThread(0, 0, (LPTHREAD_START_ROUTINE)MainThread, hModule, 0, 0);
 		break;
 	}
