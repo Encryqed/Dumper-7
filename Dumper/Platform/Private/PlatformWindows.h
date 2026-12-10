@@ -142,6 +142,8 @@ namespace PlatformWindows
 
 	const void* GetAddressOfExportedFunction(const char* SearchModuleName, const char* SearchFunctionName);
 
+	const void* ResolveFunctionStart(const void* CodeAddress);
+
 	template<bool bShouldResolve32BitJumps = true>
 	std::pair<const void*, int32_t> IterateVTableFunctions(void** VTable, const std::function<bool(const uint8_t* Address, int32_t Index)>&CallBackForEachFunc, int32_t NumFunctions = 0x150, int32_t OffsetFromStart = 0x0);
 

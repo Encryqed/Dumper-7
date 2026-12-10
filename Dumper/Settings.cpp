@@ -206,6 +206,9 @@ void Settings::Config::Load()
 	bShouldAutoUnload = GetPrivateProfileIntA("Settings", "ShouldAutoUnload", bShouldAutoUnload, ConfigPath) != 0;
 	Settings::Debug::bExecuteSDKTestScript = GetPrivateProfileIntA("Settings", "ExecuteSDKTestScript", Settings::Debug::bExecuteSDKTestScript, ConfigPath) != 0;
 
+	bDumpOnGameThread = GetPrivateProfileIntA("Settings", "DumpOnGameThread", bDumpOnGameThread, ConfigPath) != 0;
+	GameThreadHookTimeoutMs = max(static_cast<int>(GetPrivateProfileIntA("Settings", "GameThreadHookTimeoutMs", GameThreadHookTimeoutMs, ConfigPath)), 0);
+
 	char LogFilePath[256] = {};
 	GetPrivateProfileStringA("Settings", "LogFilePath", "", LogFilePath, sizeof(LogFilePath), ConfigPath);
 

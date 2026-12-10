@@ -26,6 +26,10 @@ namespace Settings
 		/* Whether to unload the dumper after generation instead of waiting for F6. */
 		inline bool bShouldAutoUnload = false;
 
+		/* Optional Game-Thread execution via one-shot UGameEngine::Tick VTable hook. */
+		inline bool bDumpOnGameThread = false;
+		inline int GameThreadHookTimeoutMs = 30000;
+
 		void Load();
 		void DelayDumperStart();
 	};
