@@ -96,9 +96,17 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
 - **ExecuteSDKTestScript:**
   - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation.
 - **DumpOnGameThread:**
-  - If non-zero, hooks `UGameEngine::Tick` for a single Game Thread frame so generation runs synchronously on UE's Game Thread (preventing concurrent GC/`GUObjectArray` mutations). Falls back to the background thread if `Tick` does not fire within `GameThreadHookTimeoutMs`. Defaults to `0`.
+  - If non-zero, hooks `UGameEngine::Tick` for a single Game Thread frame so generation runs synchronously on UE's Game Thread (preventing concurrent GC/`GUObjectArray` mutations). Falls back to the background thread if `Tick` does not fire within `GameThreadHookTimeoutMs`. Defaults to `0` (automatically enabled when `LoadAssetsBeforeDump=1`).
 - **GameThreadHookTimeoutMs:**
-  - Maximum total time in milliseconds to wait for a Game Thread tick when `DumpOnGameThread=1`. Defaults to `30000`.
+  - Maximum total time in milliseconds to wait for a Game Thread tick when `DumpOnGameThread=1` or `LoadAssetsBeforeDump=1`. Defaults to `30000`.
+- **LoadAssetsBeforeDump:**
+  - If non-zero, queries `UAssetRegistry` on the Game Thread to load matching unloaded assets (e.g. Blueprints, `UserDefinedStruct`s, `UserDefinedEnum`s) before running generation. Defaults to `0`.
+- **LogAssetLoading:**
+  - If non-zero, logs and flushes each package name before loading (and each excluded package when skipped) to help identify assets that crash during `LoadAssetsBeforeDump=1`. Defaults to `0`.
+- **AssetLoadClasses:**
+  - Comma-separated Unreal asset class names or leading/trailing `*` wildcard patterns to load when `LoadAssetsBeforeDump=1`, or `*` to load every asset in the registry (high RAM usage). Defaults to `*Blueprint,*BlueprintGeneratedClass,UserDefinedStruct,UserDefinedEnum`.
+- **AssetLoadExclude:**
+  - Optional comma-separated case-insensitive entries matched against each asset's `PackageName` and `AssetName` to skip problematic assets. Entries match exact names/paths by default (`BP_IconGenerator`), or path prefixes when ending with `/` (`/Game/Dev/`). Empty by default.
 
 
 ### Example:

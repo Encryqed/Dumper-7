@@ -209,6 +209,17 @@ void Settings::Config::Load()
 	bDumpOnGameThread = GetPrivateProfileIntA("Settings", "DumpOnGameThread", bDumpOnGameThread, ConfigPath) != 0;
 	GameThreadHookTimeoutMs = max(static_cast<int>(GetPrivateProfileIntA("Settings", "GameThreadHookTimeoutMs", GameThreadHookTimeoutMs, ConfigPath)), 0);
 
+	bLoadAssetsBeforeDump = GetPrivateProfileIntA("Settings", "LoadAssetsBeforeDump", bLoadAssetsBeforeDump, ConfigPath) != 0;
+	bLogAssetLoading = GetPrivateProfileIntA("Settings", "LogAssetLoading", bLogAssetLoading, ConfigPath) != 0;
+
+	char AssetClassesBuf[1024] = {};
+	GetPrivateProfileStringA("Settings", "AssetLoadClasses", AssetLoadClasses.c_str(), AssetClassesBuf, sizeof(AssetClassesBuf), ConfigPath);
+	AssetLoadClasses = AssetClassesBuf;
+
+	char AssetExcludeBuf[2048] = {};
+	GetPrivateProfileStringA("Settings", "AssetLoadExclude", AssetLoadExclude.c_str(), AssetExcludeBuf, sizeof(AssetExcludeBuf), ConfigPath);
+	AssetLoadExclude = AssetExcludeBuf;
+
 	char LogFilePath[256] = {};
 	GetPrivateProfileStringA("Settings", "LogFilePath", "", LogFilePath, sizeof(LogFilePath), ConfigPath);
 

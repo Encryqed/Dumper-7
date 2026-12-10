@@ -53,6 +53,9 @@
     <ClCompile Include="Engine\Private\OffsetFinder\Offsets.cpp">
       <Filter>Engine\Private\OffsetFinder</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Private\Unreal\AssetLoader.cpp">
+      <Filter>Engine\Private\Unreal</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Private\Unreal\GameThreadHook.cpp">
       <Filter>Engine\Private\Unreal</Filter>
     </ClCompile>
@@ -225,6 +228,9 @@
     </ClInclude>
     <ClInclude Include="Utils\Utils.h">
       <Filter>Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Public\Unreal\AssetLoader.h">
+      <Filter>Engine\Public\Unreal</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Public\Unreal\GameThreadHook.h">
       <Filter>Engine\Public\Unreal</Filter>

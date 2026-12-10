@@ -30,6 +30,12 @@ namespace Settings
 		inline bool bDumpOnGameThread = false;
 		inline int GameThreadHookTimeoutMs = 30000;
 
+		/* Optional Game-Thread asset loading via UAssetRegistry before dumping. */
+		inline bool bLoadAssetsBeforeDump = false;
+		inline bool bLogAssetLoading = false;
+		inline std::string AssetLoadClasses = "*Blueprint,*BlueprintGeneratedClass,UserDefinedStruct,UserDefinedEnum";
+		inline std::string AssetLoadExclude = "";
+
 		void Load();
 		void DelayDumperStart();
 	};
