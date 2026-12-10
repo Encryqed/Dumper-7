@@ -26,7 +26,7 @@ namespace Settings
 		/* Whether to unload the dumper after generation instead of waiting for F6. */
 		inline bool bShouldAutoUnload = false;
 
-		void Load();
+		void Load(void* Module = nullptr);
 		void DelayDumperStart();
 	};
 

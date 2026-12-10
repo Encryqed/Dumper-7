@@ -30,7 +30,7 @@ DWORD MainThread(HMODULE Module)
 
 	std::cerr << "Initializing [Dumper-7]\n";
 
-	Settings::Config::Load();
+	Settings::Config::Load(Module);
 	Settings::Config::DelayDumperStart();
 
 	std::cerr << "Started Generation [Dumper-7]!\n";
