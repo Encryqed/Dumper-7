@@ -71,7 +71,7 @@ USDT (Tron (TRC20)): `TWHDoUr2H52Gb2WYdZe7z1Ct316gMg64ps`
 
 ## Config File
 You can optionally dynamically change settings through a `Dumper-7.ini` file, instead of modifying `Settings.h`.
-- **Per-game**: Create `Dumper-7.ini` in the same directory as the game's exe file.
+- **Per-game**: Create `Dumper-7.ini` in the game's working directory or alongside `Dumper-7.dll`.
 - **Global**: Create `Dumper-7.ini` under `C:\Dumper-7`.
 - Profiles do not merge. In other words your global profile does not change the default settings.
   

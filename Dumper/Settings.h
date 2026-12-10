@@ -32,7 +32,7 @@ namespace Settings
 		inline bool bGenerateIDAMappings = true;
 		inline bool bGenerateDumpspace = true;
 
-		void Load();
+		void Load(void* Module = nullptr);
 		void DelayDumperStart();
 	};
 
