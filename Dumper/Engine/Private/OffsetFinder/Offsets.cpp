@@ -37,12 +37,32 @@ void Off::InSDK::ProcessEvent::InitPE_Windows()
 	const void* ProcessEventAddr = nullptr;
 	int32_t ProcessEventIdx = 0;
 
-	const auto [FuncPtr, FuncIdx] = Platform::IterateVTableFunctions(Vft, IsProcessEvent);
+	//modular builds export UObject::ProcessEvent from the CoreUObject dll,
+	//look for it in the VTable
+	if (const void* ExportedPE = Platform::GetAddressOfExportedFunctionFromAnyModule("?ProcessEvent@UObject@@UEAAXPEAVUFunction@@PEAX@Z", &Off::InSDK::Module::ProcessEvent))
+	{
+		auto IsExportedPE = [ExportedPE](const uint8_t* FuncAddress, [[maybe_unused]] int32_t Index) -> bool
+		{
+			return FuncAddress == ExportedPE;
+		};
 
-	ProcessEventAddr = FuncPtr;
-	ProcessEventIdx = FuncIdx;
+		const auto [FuncPtr, FuncIdx] = Platform::IterateVTableFunctions(Vft, IsExportedPE);
 
-	if (!FuncPtr)
+		ProcessEventAddr = FuncPtr;
+		ProcessEventIdx = FuncIdx;
+
+		if (!FuncPtr) Off::InSDK::Module::ProcessEvent.clear();
+	}
+
+	if (!ProcessEventAddr)
+	{
+		const auto [FuncPtr, FuncIdx] = Platform::IterateVTableFunctions(Vft, IsProcessEvent);
+
+		ProcessEventAddr = FuncPtr;
+		ProcessEventIdx = FuncIdx;
+	}
+
+	if (!ProcessEventAddr)
 	{
 		const void* StringRefAddr = Platform::FindByStringInAllSections(L"Accessed None", 0x0, 0x0, Settings::General::bSearchOnlyExecutableSectionsForStrings);
 		/* ProcessEvent is sometimes located right after a func with the string L"Accessed None. Might as well check for it, because else we're going to crash anyways. */
@@ -61,7 +81,7 @@ void Off::InSDK::ProcessEvent::InitPE_Windows()
 	if (ProcessEventAddr)
 	{
 		Off::InSDK::ProcessEvent::PEIndex = ProcessEventIdx;
-		Off::InSDK::ProcessEvent::PEOffset = Platform::GetOffset(ProcessEventAddr);
+		Off::InSDK::ProcessEvent::PEOffset = Platform::GetOffset(ProcessEventAddr, Off::InSDK::Module::Get(Off::InSDK::Module::ProcessEvent));
 
 		std::cerr << std::format("PE-Offset: 0x{:X}\n", Off::InSDK::ProcessEvent::PEOffset);
 		std::cerr << std::format("PE-Index: 0x{:X}\n\n", ProcessEventIdx);
@@ -86,6 +106,14 @@ void Off::InSDK::ProcessEvent::InitPE(const int32 Index, const char* const Modul
 
 void Off::InSDK::Find::InitFindFunctionChecked()
 {
+	//modular builds export UObject::FindFunctionChecked from the CoreUObject dll
+	if (const void* Export = Platform::GetAddressOfExportedFunctionFromAnyModule("?FindFunctionChecked@UObject@@QEBAPEAVUFunction@@VFName@@@Z", &Off::InSDK::Module::FindFunctionChecked))
+	{
+		Off::InSDK::Find::FindFunctionCheckedOffset = Platform::GetOffset(Export, Off::InSDK::Module::Get(Off::InSDK::Module::FindFunctionChecked));
+		std::cerr << std::format("Off::InSDK::Find::FindFunctionChecked: 0x{:X}\n\n", Off::InSDK::Find::FindFunctionCheckedOffset);
+		return;
+	}
+
 	const void* StringRefAddr = Platform::FindByStringInAllSections<false, wchar_t>(L"Failed to find function %s in %s", 0x0, 0x0, Settings::General::bSearchOnlyExecutableSectionsForStrings);
 
 	if (!StringRefAddr)
@@ -144,6 +172,14 @@ void Off::InSDK::Find::InitFindFunctionChecked()
 /* UWorld */
 void Off::InSDK::World::InitGWorld()
 {
+	//modular builds export gworld from the Engine dll. its a UWorldProxy which only holds the uworld ptr
+	if (const void* Export = Platform::GetAddressOfExportedFunctionFromAnyModule("?GWorld@@3VUWorldProxy@@A", &Off::InSDK::Module::GWorld))
+	{
+		Off::InSDK::World::GWorld = Platform::GetOffset(Export, Off::InSDK::Module::Get(Off::InSDK::Module::GWorld));
+		std::cerr << std::format("GWorld-Offset: 0x{:X}\n\n", Off::InSDK::World::GWorld);
+		return;
+	}
+
 	UEClass UWorld = ObjectArray::FindClassFast("World");
 
 	for (UEObject Obj : ObjectArray())

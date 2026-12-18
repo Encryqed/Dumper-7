@@ -11,6 +11,21 @@
 
 #include "../Settings.h"
 
+//the expression an offset is added to in the sdk. offsets found in a dll of a modular build are relative to that dll
+static std::string GetBaseAddressCode(const std::string& ModuleName)
+{
+	if (ModuleName.empty()) return "InSDKUtils::GetImageBase()";
+
+	return "InSDKUtils::GetModuleBase(\"" + ModuleName + "\")";
+}
+
+static bool IsModularBuild()
+{
+	namespace Module = Off::InSDK::Module;
+
+	return !Module::GObjects.empty() || !Module::AppendString.empty() || !Module::GWorld.empty() || !Module::ProcessEvent.empty() || !Module::FindFunctionChecked.empty();
+}
+
 constexpr std::string GetTypeFromSize(uint8 Size, bool bIsSigned = false)
 {
 	switch (Size)
@@ -2917,9 +2932,9 @@ R"({
 
 	PredefinedElements& UWorldPredefs = PredefinedMembers[ObjectArray::FindClassFast("World").GetIndex()];
 
-	constexpr const char* GetWorldThroughGWorldCode = R"(
+	const std::string GetWorldThroughGWorldCode = R"(
 	if constexpr (Offsets::GWorld != 0)
-		return *reinterpret_cast<UWorld**>(InSDKUtils::GetImageBase() + Offsets::GWorld);
+		return *reinterpret_cast<UWorld**>()" + GetBaseAddressCode(Off::InSDK::Module::GWorld) + R"( + Offsets::GWorld);
 )";
 
 	UWorldPredefs.Functions =
@@ -3911,6 +3926,26 @@ namespace Offsets
 	Off::InSDK::ProcessEvent::PEIndex,
 	max(Off::InSDK::Find::FindFunctionCheckedOffset, 0x0));
 
+	if (IsModularBuild())
+	{
+		auto ModuleOrDefault = [](const std::string& ModuleName) -> std::string { return ModuleName.empty() ? "main module" : ModuleName; };
+
+		BasicHpp << std::format(R"(
+
+//modular build, these offsets are relative to the module that contains them:
+//	GObjects:            {}
+//	AppendString:        {}
+//	GWorld:              {}
+//	ProcessEvent:        {}
+//	FindFunctionChecked: {}
+
+)", ModuleOrDefault(Off::InSDK::Module::GObjects),
+	ModuleOrDefault(Off::InSDK::Module::AppendString),
+	ModuleOrDefault(Off::InSDK::Module::GWorld),
+	ModuleOrDefault(Off::InSDK::Module::ProcessEvent),
+	ModuleOrDefault(Off::InSDK::Module::FindFunctionChecked));
+	}
+
 
 	BasicHpp << R"(
 // Forward declarations because in-line forward declarations make the compiler think 'GetStaticClass()' is a class template
@@ -3938,6 +3973,9 @@ namespace InSDKUtils
 	/* Custom 'GetImageBase' function */
 	BasicHpp << "\tuintptr_t GetImageBase();\n\n";
 
+	//base addr of one of the dlls of a modular build .some offsets are relative to those instead of the main module
+	if (IsModularBuild()) BasicHpp << "\tuintptr_t GetModuleBase(const char* ModuleName);\n\n";
+
 
 	/* GetVirtualFunction(const void* ObjectInstance, int32 Index) function */
 	BasicHpp << R"(	template<typename FuncType>
@@ -3955,13 +3993,15 @@ namespace InSDKUtils
 
 	if (Off::InSDK::Find::FindFunctionCheckedOffset > 0)
 	{
+		const std::string FindFunctionCheckedBase = GetBaseAddressCode(Off::InSDK::Module::FindFunctionChecked);
+
 		if (Settings::Internal::bUseCasePreservingName)
 		{
 			BasicHpp << R"(
 	inline UFunction* FindFunctionChecked(const UObject* Obj, const FName& Name)
 	{
 		using FFindFunctionCheckedType = UFunction*(__fastcall*)(const UObject*, const FName*);
-		auto FindFunctionCheckedAddress = reinterpret_cast<FFindFunctionCheckedType>(GetImageBase() + Offsets::FindFunctionChecked);
+		auto FindFunctionCheckedAddress = reinterpret_cast<FFindFunctionCheckedType>()" << FindFunctionCheckedBase << R"( + Offsets::FindFunctionChecked);
 
 		return CallGameFunction(FindFunctionCheckedAddress, Obj, &Name);
 	}
@@ -3973,7 +4013,7 @@ namespace InSDKUtils
 	inline UFunction* FindFunctionChecked(const UObject* Obj, const FName& Name)
 	{
 		using FFindFunctionCheckedType = UFunction*(__fastcall*)(const UObject*, uint64);
-		auto FindFunctionCheckedAddress = reinterpret_cast<FFindFunctionCheckedType>(GetImageBase() + Offsets::FindFunctionChecked);
+		auto FindFunctionCheckedAddress = reinterpret_cast<FFindFunctionCheckedType>()" << FindFunctionCheckedBase << R"( + Offsets::FindFunctionChecked);
 
 		return CallGameFunction(FindFunctionCheckedAddress, Obj, *reinterpret_cast<const uint64*>(&Name));
 	}
@@ -3987,6 +4027,16 @@ namespace InSDKUtils
 	/* Custom 'GetImageBase' function */
 	BasicCpp << std::format(R"(uintptr_t InSDKUtils::GetImageBase()
 {})", Settings::CppGenerator::GetImageBaseFuncBody);
+
+	if (IsModularBuild())
+	{
+		BasicCpp << R"(
+uintptr_t InSDKUtils::GetModuleBase(const char* ModuleName)
+{
+	return reinterpret_cast<uintptr_t>(GetModuleHandleA(ModuleName));
+}
+)";
+	}
 
 	BasicHpp << R"(
 namespace BasicFilesImplUtils
@@ -4474,7 +4524,7 @@ public:
 private:
 	inline void InitGObjects()
 	{
-		GObjectsAddress = reinterpret_cast<void*>(InSDKUtils::GetImageBase() + Offsets::GObjects);
+		GObjectsAddress = reinterpret_cast<void*>()" << GetBaseAddressCode(Off::InSDK::Module::GObjects) << R"( + Offsets::GObjects);
 	}
 
 public:)";
@@ -5100,8 +5150,9 @@ Settings::Internal::bUseCasePreservingName ? ", DisplayIndex(DisplayIndex)" : ""
 			.CustomComment = "",
 			.ReturnType = "void", .NameWithParams = "InitInternal()", .Body =
 std::format(R"({{
-	{0} = {2}reinterpret_cast<{1}{2}>(InSDKUtils::GetImageBase() + Offsets::{0});{3}
-}})", NameArrayName, NameArrayType, (Off::InSDK::Name::AppendNameToString == 0 && !Settings::Internal::bUseNamePool ? "*" : ""), GetNameEntryInitializationCode),
+	{0} = {2}reinterpret_cast<{1}{2}>({4} + Offsets::{0});{3}
+}})", NameArrayName, NameArrayType, (Off::InSDK::Name::AppendNameToString == 0 && !Settings::Internal::bUseNamePool ? "*" : ""), GetNameEntryInitializationCode,
+	GetBaseAddressCode(Off::InSDK::Name::AppendNameToString != 0 ? Off::InSDK::Module::AppendString : "")),
 			.bIsStatic = true, .bIsConst = false, .bIsBodyInline = true
 		},
 		/* const functions */

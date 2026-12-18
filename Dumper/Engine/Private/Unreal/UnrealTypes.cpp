@@ -87,7 +87,10 @@ void FName::Init_Windows(bool bForceGNames)
 	};
 #endif
 
-	const void* StringRef = Platform::FindByStringInAllSections("ForwardShadingQuality_", 0x0, 0x0, Settings::General::bSearchOnlyExecutableSectionsForStrings);
+	//modular builds export FName::AppendString(FString&) from the Core dll
+	if (!bForceGNames) AppendString = reinterpret_cast<decltype(AppendString)>(const_cast<void*>(Platform::GetAddressOfExportedFunctionFromAnyModule("?AppendString@FName@@QEBAXAEAVFString@@@Z", &Off::InSDK::Module::AppendString)));
+
+	const void* StringRef = AppendString ? nullptr : Platform::FindByStringInAllSections("ForwardShadingQuality_", 0x0, 0x0, Settings::General::bSearchOnlyExecutableSectionsForStrings);
 	
 	bool bFoundPotentiallyOverlappingSig = false;
 
@@ -149,7 +152,7 @@ void FName::Init_Windows(bool bForceGNames)
 	if (AppendString == nullptr)
 		AppendString = static_cast<decltype(AppendString)>(TryFindApendStringBackupStringRef_Windows());
 
-	Off::InSDK::Name::AppendNameToString = AppendString && !bForceGNames ? Platform::GetOffset(AppendString) : 0x0;
+	Off::InSDK::Name::AppendNameToString = AppendString && !bForceGNames ? Platform::GetOffset(AppendString, Off::InSDK::Module::Get(Off::InSDK::Module::AppendString)) : 0x0;
 
 	if (!AppendString || bForceGNames)
 	{

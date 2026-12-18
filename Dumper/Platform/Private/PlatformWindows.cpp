@@ -577,8 +577,13 @@ const void* PlatformWindows::GetAddressOfExportedFunction(const char* SearchModu
 	if (!NtHeader)
 		return nullptr;
 
+	const IMAGE_DATA_DIRECTORY& ExportDirectory = NtHeader->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+
+	//if the module doesnt export anything
+	if (ExportDirectory.VirtualAddress == 0x0 || ExportDirectory.Size == 0x0) return nullptr;
+
 	/* Get the table of functions exported by the module */
-	const IMAGE_EXPORT_DIRECTORY* ExportTable = reinterpret_cast<PIMAGE_EXPORT_DIRECTORY>(ModuleBase + NtHeader->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress);
+	const IMAGE_EXPORT_DIRECTORY* ExportTable = reinterpret_cast<PIMAGE_EXPORT_DIRECTORY>(ModuleBase + ExportDirectory.VirtualAddress);
 
 	const DWORD* NameOffsets = reinterpret_cast<const DWORD*>(ModuleBase + ExportTable->AddressOfNames);
 	const DWORD* FunctionOffsets = reinterpret_cast<const DWORD*>(ModuleBase + ExportTable->AddressOfFunctions);
@@ -593,6 +598,35 @@ const void* PlatformWindows::GetAddressOfExportedFunction(const char* SearchModu
 
 		if (strcmp(SearchFunctionName, Name) == 0)
 			return reinterpret_cast<void*>(ModuleBase + FunctionOffsets[NameIndex]);
+	}
+
+	return nullptr;
+}
+
+const void* PlatformWindows::GetAddressOfExportedFunctionFromAnyModule(const char* SearchFunctionName, std::string* OutModuleName)
+{
+	const PEB* Peb = GetPEB();
+	const PEB_LDR_DATA* Ldr = Peb->Ldr;
+
+	const uintptr_t DefaultModuleBase = GetModuleBase();
+
+	const LIST_ENTRY* FirstEntry = &Ldr->InMemoryOrderModuleList;
+	for (const LIST_ENTRY* P = Ldr->InMemoryOrderModuleList.Flink; P && P != FirstEntry; P = P->Flink)
+	{
+		const LDR_DATA_TABLE_ENTRY* Entry = reinterpret_cast<const LDR_DATA_TABLE_ENTRY*>(P);
+
+		const std::wstring WideModuleName(Entry->BaseDllName.Buffer, Entry->BaseDllName.Length >> 1);
+		std::string ModuleName(WideModuleName.size(), '\0');
+		std::transform(WideModuleName.begin(), WideModuleName.end(), ModuleName.begin(), [](wchar_t c) { return static_cast<char>(c); });
+
+		const void* Export = GetAddressOfExportedFunction(ModuleName.c_str(), SearchFunctionName);
+
+		if (!Export) continue;
+
+		//leave the name empty for the default module, offsets into it dont need to name a module
+		if (OutModuleName) *OutModuleName = reinterpret_cast<uintptr_t>(Entry->DllBase) == DefaultModuleBase ? "" : ModuleName;
+
+		return Export;
 	}
 
 	return nullptr;
