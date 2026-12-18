@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "Unreal/Enums.h"
 #include "../Settings.h"
 
@@ -36,6 +38,23 @@ namespace Off
 	//Offsets not to be used during generation but inside of the generated SDK
 	namespace InSDK
 	{
+		//modular builds (eg satisfactory) split the engine into dlls like "<Game>-CoreUObject-Win64-Shipping.dll"
+		//so an offset found in one of those dlls is relative to that specific dll. and empty just means the default module
+		namespace Module
+		{
+			inline std::string GObjects;
+			inline std::string AppendString;
+			inline std::string GWorld;
+			inline std::string ProcessEvent;
+			inline std::string FindFunctionChecked;
+
+			//converts a module name from above into the argument Platform::GetOffset expects
+			inline const char* Get(const std::string& ModuleName)
+			{
+				return ModuleName.empty() ? Settings::General::DefaultModuleName : ModuleName.c_str();
+			}
+		}
+
 		namespace ProcessEvent
 		{
 			inline int32 PEIndex;

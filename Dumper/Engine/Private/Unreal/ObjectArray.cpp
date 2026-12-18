@@ -260,11 +260,29 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 
 	void* GObjectsAddress = nullptr;
 
-	if (bScanAllMemory)
+	//modular builds export GUObjectArray. the TUObjectArray u want is a member of it so u check the first few bytes
+	if (!bScanAllMemory)
+	{
+		std::string ExportModule;
+		uint8* GUObjectArray = const_cast<uint8*>(static_cast<const uint8*>(Platform::GetAddressOfExportedFunctionFromAnyModule("?GUObjectArray@@3VFUObjectArray@@A", &ExportModule)));
+
+		for (int32 i = 0x0; GUObjectArray && i <= 0x40; i += 0x4)
+		{
+			if (!IsAddressValidGObjects(GUObjectArray + i)) continue;
+
+			GObjectsAddress = GUObjectArray + i;
+			Off::InSDK::Module::GObjects = ExportModule;
+
+			std::cerr << "Found exported GUObjectArray in " << (ExportModule.empty() ? "the main module" : ExportModule) << "\n\n";
+			break;
+		}
+	}
+
+	if (!GObjectsAddress && bScanAllMemory)
 	{
 		GObjectsAddress = Platform::IterateAllSectionsWithCallback(IsAddressValidGObjects, 0x4, 0x50, ModuleName);
 	}
-	else
+	else if (!GObjectsAddress)
 	{
 		GObjectsAddress = Platform::IterateSectionWithCallback(Platform::GetSectionInfo(".data"), IsAddressValidGObjects, 0x4, 0x50);
 	}
@@ -277,7 +295,7 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 			GObjects = static_cast<uint8*>(GObjectsAddress);
 			NumElementsPerChunk = -1;
 
-			Off::InSDK::ObjArray::GObjects = Platform::GetOffset(GObjectsAddress);
+			Off::InSDK::ObjArray::GObjects = Platform::GetOffset(GObjectsAddress, Off::InSDK::Module::Get(Off::InSDK::Module::GObjects));
 
 			std::cerr << "Found FFixedUObjectArray GObjects at offset 0x" << std::hex << Off::InSDK::ObjArray::GObjects << "\n\n";
 
@@ -305,7 +323,7 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 			SizeOfFUObjectItem = sizeof(void*) + sizeof(int32) + sizeof(int32);
 			FUObjectItemInitialOffset = 0x0;
 
-			Off::InSDK::ObjArray::GObjects = Platform::GetOffset(GObjectsAddress);
+			Off::InSDK::ObjArray::GObjects = Platform::GetOffset(GObjectsAddress, Off::InSDK::Module::Get(Off::InSDK::Module::GObjects));
 
 			std::cerr << "Found FChunkedFixedUObjectArray GObjects at offset 0x" << std::hex << Off::InSDK::ObjArray::GObjects << "\n\n";
 

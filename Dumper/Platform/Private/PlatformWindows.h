@@ -46,6 +46,8 @@ Interface:
 		-
 		- void* GetAddressOfImportedFunction(const char* SearchModuleName, const char* ModuleToImportFrom, const char* SearchFunctionName)
 		- void* GetAddressOfImportedFunctionFromAnyModule(const char* ModuleToImportFrom, const char* SearchFunctionName)
+		- void* GetAddressOfExportedFunction(const char* SearchModuleName, const char* SearchFunctionName)
+		- void* GetAddressOfExportedFunctionFromAnyModule(const char* SearchFunctionName, std::string* OutModuleName = nullptr)
 		-
 		- std::pair<const void*, int32_t> IterateVTableFunctions(void** VTable, const std::function<bool(const uint8_t* Addr, int32_t Index)>& CallBackForEachFunc, int32_t NumFunctions = 0x150, int32_t OffsetFromStart = 0x0)
 		-
@@ -141,6 +143,7 @@ namespace PlatformWindows
 	const void* GetAddressOfImportedFunctionFromAnyModule(const char* ModuleToImportFrom, const char* SearchFunctionName);
 
 	const void* GetAddressOfExportedFunction(const char* SearchModuleName, const char* SearchFunctionName);
+	const void* GetAddressOfExportedFunctionFromAnyModule(const char* SearchFunctionName, std::string* OutModuleName = nullptr);
 
 	template<bool bShouldResolve32BitJumps = true>
 	std::pair<const void*, int32_t> IterateVTableFunctions(void** VTable, const std::function<bool(const uint8_t* Address, int32_t Index)>&CallBackForEachFunc, int32_t NumFunctions = 0x150, int32_t OffsetFromStart = 0x0);
