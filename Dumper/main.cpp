@@ -9,6 +9,7 @@
 #include "Generators/DumpspaceGenerator.h"
 
 #include "Generators/Generator.h"
+#include "Unreal/AssetLoader.h"
 #include "Unreal/GameThreadHook.h"
 
 enum class EFortToastType : uint8
@@ -57,9 +58,14 @@ DWORD MainThread(HMODULE Module)
 	Generator::InitEngineCore();
 
 	bool bDispatched = false;
-	if (Settings::Config::bDumpOnGameThread)
+	if (Settings::Config::bDumpOnGameThread || Settings::Config::bLoadAssetsBeforeDump)
 	{
-		bDispatched = GameThreadHook::ExecuteOnGameThread(RunGeneration, Settings::Config::GameThreadHookTimeoutMs);
+		bDispatched = GameThreadHook::ExecuteOnGameThread([]()
+		{
+			if (Settings::Config::bLoadAssetsBeforeDump)
+				AssetLoader::LoadAssets();
+			RunGeneration();
+		}, Settings::Config::GameThreadHookTimeoutMs);
 		if (!bDispatched)
 			std::cerr << "GameThreadHook: Game Thread dispatch failed; falling back to MainThread.\n";
 	}
