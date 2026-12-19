@@ -303,6 +303,7 @@
   <ItemGroup>
     <ClCompile Include="Engine\Private\OffsetFinder\OffsetFinder.cpp" />
     <ClCompile Include="Generator\Private\Generators\DumpspaceGenerator.cpp" />
+    <ClCompile Include="Engine\Private\Unreal\GameThreadHook.cpp" />
     <ClCompile Include="Engine\Private\Unreal\NameArray.cpp" />
     <ClCompile Include="Engine\Private\Unreal\ObjectArray.cpp" />
     <ClCompile Include="Engine\Private\OffsetFinder\Offsets.cpp" />
@@ -353,6 +354,7 @@
     <ClInclude Include="Generator\Public\Generators\MappingGenerator.h" />
     <ClInclude Include="Generator\Public\Wrappers\MemberWrappers.h" />
     <ClInclude Include="Generator\Public\Managers\CollisionManager.h" />
+    <ClInclude Include="Engine\Public\Unreal\GameThreadHook.h" />
     <ClInclude Include="Engine\Public\Unreal\ObjectArray.h" />
     <ClInclude Include="Engine\Public\OffsetFinder\OffsetFinder.h" />
     <ClInclude Include="Engine\Public\OffsetFinder\Offsets.h" />
