@@ -9,6 +9,8 @@
 #include "Generators/DumpspaceGenerator.h"
 
 #include "Generators/Generator.h"
+#include "Unreal/AssetLoader.h"
+#include "Unreal/GameThreadHook.h"
 
 enum class EFortToastType : uint8
 {
@@ -18,6 +20,23 @@ enum class EFortToastType : uint8
     Lock                                     = 3,
     EFortToastType_MAX                       = 4,
 };
+
+static void RunGeneration()
+{
+	Generator::InitInternal();
+
+	FetchGameNameAndVersion();
+
+	std::cerr << "GameName: " << Settings::Generator::GameName << "\n";
+	std::cerr << "GameVersion: " << Settings::Generator::GameVersion << "\n\n";
+
+	std::cerr << "FolderName: " << (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName) << "\n\n";
+
+	Generator::Generate<CppGenerator>();
+	Generator::Generate<MappingGenerator>();
+	Generator::Generate<IDAMappingGenerator>();
+	Generator::Generate<DumpspaceGenerator>();
+}
 
 DWORD MainThread(HMODULE Module)
 {
@@ -37,19 +56,22 @@ DWORD MainThread(HMODULE Module)
 	auto DumpStartTime = std::chrono::high_resolution_clock::now();
 
 	Generator::InitEngineCore();
-	Generator::InitInternal();
 
-	FetchGameNameAndVersion();
+	bool bDispatched = false;
+	if (Settings::Config::bDumpOnGameThread || Settings::Config::bLoadAssetsBeforeDump)
+	{
+		bDispatched = GameThreadHook::ExecuteOnGameThread([]()
+		{
+			if (Settings::Config::bLoadAssetsBeforeDump)
+				AssetLoader::LoadAssets();
+			RunGeneration();
+		}, Settings::Config::GameThreadHookTimeoutMs);
+		if (!bDispatched)
+			std::cerr << "GameThreadHook: Game Thread dispatch failed; falling back to MainThread.\n";
+	}
 
-	std::cerr << "GameName: " << Settings::Generator::GameName << "\n";
-	std::cerr << "GameVersion: " << Settings::Generator::GameVersion << "\n\n";
-
-	std::cerr << "FolderName: " << (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName) << "\n\n";
-
-	Generator::Generate<CppGenerator>();
-	Generator::Generate<MappingGenerator>();
-	Generator::Generate<IDAMappingGenerator>();
-	Generator::Generate<DumpspaceGenerator>();
+	if (!bDispatched)
+		RunGeneration();
 
 	auto DumpFinishTime = std::chrono::high_resolution_clock::now();
 
