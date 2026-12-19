@@ -307,16 +307,24 @@ void Off::InSDK::Text::InitTextOffsets()
 	std::cerr << std::format("Off::InSDK::Text::InTextDataStringOffset: 0x{:X}\n\n", Off::InSDK::Text::InTextDataStringOffset);
 }
 
-void Off::Init()
+namespace
 {
-	auto OverwriteIfInvalidOffset = [](int32& Offset, int32 DefaultValue)
+	void OverwriteIfInvalidOffset(int32& Offset, int32 DefaultValue)
 	{
 		if (Offset == OffsetFinder::OffsetNotFound)
 		{
 			std::cerr << std::format("Defaulting to offset: 0x{:X}\n", DefaultValue);
 			Offset = DefaultValue;
 		}
-	};
+	}
+}
+
+void Off::InitUObjectCore()
+{
+	static bool bInitialized = false;
+	if (bInitialized)
+		return;
+	bInitialized = true;
 
 	Off::UObject::Flags = OffsetFinder::FindUObjectFlagsOffset();
 	OverwriteIfInvalidOffset(Off::UObject::Flags, sizeof(void*)); // Default to right after VTable
@@ -342,6 +350,16 @@ void Off::Init()
 	OffsetFinder::InitFNameSettings();
 
 	::NameArray::PostInit();
+}
+
+void Off::Init()
+{
+	static bool bInitialized = false;
+	if (bInitialized)
+		return;
+	bInitialized = true;
+
+	InitUObjectCore();
 
 	// Castflags needs to stay here since the FindChildOffset() uses CastFlags
 	Off::UClass::CastFlags = OffsetFinder::FindCastFlagsOffset();
