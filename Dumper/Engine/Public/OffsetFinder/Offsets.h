@@ -31,6 +31,7 @@ struct FChunkedFixedUObjectArrayLayout
 
 namespace Off
 {
+	void InitUObjectCore();
 	void Init();
 
 	//Offsets not to be used during generation but inside of the generated SDK

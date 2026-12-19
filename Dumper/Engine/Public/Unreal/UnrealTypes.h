@@ -97,6 +97,8 @@ public:
 	FName(const void* Ptr);
 
 public:
+	static bool IsInitialized() { return ToStr != nullptr; }
+
 	static void Init_Windows(bool bForceGNames = false);
 	static void InitFallback();
 

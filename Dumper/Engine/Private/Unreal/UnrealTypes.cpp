@@ -68,6 +68,9 @@ FName::FName(const void* Ptr)
 
 void FName::Init_Windows(bool bForceGNames)
 {
+	if (IsInitialized())
+		return;
+
 #ifdef PLATFORM_WINDOWS
 
 #if defined(_WIN64)

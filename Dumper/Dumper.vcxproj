@@ -301,6 +301,7 @@
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Engine\Private\EngineWaiter.cpp" />
     <ClCompile Include="Engine\Private\OffsetFinder\OffsetFinder.cpp" />
     <ClCompile Include="Generator\Private\Generators\DumpspaceGenerator.cpp" />
     <ClCompile Include="Engine\Private\Unreal\NameArray.cpp" />
@@ -353,6 +354,7 @@
     <ClInclude Include="Generator\Public\Generators\MappingGenerator.h" />
     <ClInclude Include="Generator\Public\Wrappers\MemberWrappers.h" />
     <ClInclude Include="Generator\Public\Managers\CollisionManager.h" />
+    <ClInclude Include="Engine\Public\EngineWaiter.h" />
     <ClInclude Include="Engine\Public\Unreal\ObjectArray.h" />
     <ClInclude Include="Engine\Public\OffsetFinder\OffsetFinder.h" />
     <ClInclude Include="Engine\Public\OffsetFinder\Offsets.h" />
