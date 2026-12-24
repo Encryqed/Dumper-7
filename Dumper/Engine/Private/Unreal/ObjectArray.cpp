@@ -161,7 +161,9 @@ bool IsAddressValidGObjects(const uintptr_t Address, const FChunkedFixedUObjectA
 
 	for (int i = 0; i < NumChunks; i++)
 	{
-		if (!ObjectsPtrButDecrypted[i] || Platform::IsBadReadPtr(ObjectsPtrButDecrypted[i]))
+		const uint8_t* Chunk = Decryption::ObjectArray_ChunkPtr(&ObjectsPtrButDecrypted[i]);
+
+		if (!Chunk || Platform::IsBadReadPtr(Chunk))
 			return false;
 	}
 
