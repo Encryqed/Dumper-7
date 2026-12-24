@@ -478,14 +478,8 @@ std::string CppGenerator::GenerateSingleFunction(const FunctionWrapper& Func, co
 
 	std::string ParamStructName = Func.GetParamStructName();
 
-	if (!Func.IsPredefined() && Func.GetParamStructSize() > 0x0)
-	{
-		static std::unordered_set<std::string> EmittedParamStructs;
-		const std::string DedupKey = std::format("{:X}|{}", reinterpret_cast<uintptr_t>(&ParamFile), ParamStructName);
-		
-		if (EmittedParamStructs.insert(DedupKey).second)
-			GenerateStruct(Func.AsStruct(), ParamFile, FunctionFile, ParamFile, AssertionFile, -1, ParamStructName);
-	}
+	if (!Func.IsPredefined() && !bForceImplementerDispatch && Func.GetParamStructSize() > 0x0)
+		GenerateStruct(Func.AsStruct(), ParamFile, FunctionFile, ParamFile, AssertionFile, -1, ParamStructName);
 
 
 	std::string ParamVarCreationString = std::format(R"(
