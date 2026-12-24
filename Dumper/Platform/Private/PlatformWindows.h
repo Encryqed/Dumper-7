@@ -55,7 +55,7 @@ Interface:
 struct SectionInfo
 {
 private:
-	uint8_t Data[0x10] = { 0x0 };
+	uint8_t Data[sizeof(void*) * 2] = { 0x0 };
 
 public:
 	// A section info must be obtained from a platform-function

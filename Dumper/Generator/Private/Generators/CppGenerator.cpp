@@ -924,6 +924,21 @@ void CppGenerator::GenerateStruct(const StructWrapper& Struct, StreamType& Struc
 
 		bIsReusingTrailingPaddingFromSuper = Super.HasReusedTrailingPadding();
 
+		/* Empty supers don't add any padding, so the trailing padding of the first super with members can still be reused */
+		if (!bIsReusingTrailingPaddingFromSuper && Super.IsUnrealStruct())
+		{
+			UEStruct NonEmptySuper = Super.GetUnrealStruct();
+
+			while (!NonEmptySuper.HasMembers() && NonEmptySuper.GetSuper() && NonEmptySuper.GetSuper().GetStructSize() == NonEmptySuper.GetStructSize())
+				NonEmptySuper = NonEmptySuper.GetSuper();
+
+			if (StructWrapper(NonEmptySuper).HasReusedTrailingPadding())
+			{
+				UnalignedSuperSize = StructWrapper(NonEmptySuper).GetUnalignedSize();
+				bIsReusingTrailingPaddingFromSuper = true;
+			}
+		}
+
 		if (Super.IsCyclicWithPackage(PackageIndex)) [[unlikely]]
 			UniqueSuperName = GetCycleFixupType(Super, true);
 	}
@@ -5502,7 +5517,7 @@ public:
 		},
 		PredefinedMember {
 			.Comment = "NOT AUTO-GENERATED PROPERTY",
-			.Type = "int32", .Name = "TagAtLastTest", .Offset = sizeof(void*), .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = sizeof(int32),
+			.Type = "int32", .Name = "TagAtLastTest", .Offset = FWeakObjectPtrSize, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = sizeof(int32),
 			.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 		},
 		PredefinedMember {
@@ -5571,7 +5586,7 @@ namespace FakeSoftObjectPtr
 	{
 		/* struct FSoftObjectPtr */
 		PredefinedStruct FSoftObjectPath = PredefinedStruct{
-			.UniqueName = "FSoftObjectPath", .Size = 0x10, .Alignment = alignof(void*), .bUseExplictAlignment = false, .bIsFinal = false, .bIsClass = false, .bIsUnion = false, .Super = nullptr
+			.UniqueName = "FSoftObjectPath", .Size = sizeof(FString), .Alignment = alignof(void*), .bUseExplictAlignment = false, .bIsFinal = false, .bIsClass = false, .bIsUnion = false, .Super = nullptr
 		};
 
 		FSoftObjectPath.Properties =

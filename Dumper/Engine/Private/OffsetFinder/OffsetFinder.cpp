@@ -647,13 +647,24 @@ void InializeUEnumSettings(const void* EnumObj, const uint32 UEnumNumValuesOffse
 		}
 	}
 
-	using ValueType = std::conditional_t<sizeof(void*) == 0x8, int64, int32>;
 	struct Name08Byte { uint8 Pad[0x08]; };
 	struct Name16Byte { uint8 Pad[0x10]; };
 
-	const uint8* ArrayAddress = static_cast<const uint8*>(EnumObj) + UEnumNumValuesOffset - 0x8;
+	const uint8* ArrayAddress = static_cast<const uint8*>(EnumObj) + UEnumNumValuesOffset - sizeof(void*);
 
-	auto InitEnumSettings = []<typename NameType>(const TArray<TPair<NameType, ValueType>>&ArrayOfNameValuePairs)
+	// UE4.14 and lower store the value as uint8, on 32bit this makes the elements smaller
+	if constexpr (Platform::Is32Bit())
+	{
+		const auto& SmallValues = *reinterpret_cast<const TArray<TPair<Name08Byte, int32>>*>(ArrayAddress);
+
+		if (static_cast<uint8>(SmallValues[1].Second) == 1 && static_cast<uint8>(SmallValues[2].Second) == 2)
+		{
+			Settings::Internal::bIsSmallEnumValue = true;
+			return;
+		}
+	}
+
+	auto InitEnumSettings = []<typename NameType>(const TArray<TPair<NameType, int64>>&ArrayOfNameValuePairs)
 	{
 		if (ArrayOfNameValuePairs[1].Second == 1)
 			return;
@@ -674,11 +685,11 @@ void InializeUEnumSettings(const void* EnumObj, const uint32 UEnumNumValuesOffse
 
 	if (Settings::Internal::bUseCasePreservingName)
 	{
-		InitEnumSettings(*reinterpret_cast<const TArray<TPair<Name16Byte, ValueType>>*>(ArrayAddress));
+		InitEnumSettings(*reinterpret_cast<const TArray<TPair<Name16Byte, int64>>*>(ArrayAddress));
 	}
 	else
 	{
-		InitEnumSettings(*reinterpret_cast<const TArray<TPair<Name08Byte, ValueType>>*>(ArrayAddress));
+		InitEnumSettings(*reinterpret_cast<const TArray<TPair<Name08Byte, int64>>*>(ArrayAddress));
 	}
 }
 
@@ -789,18 +800,20 @@ int32 OffsetFinder::FindEnumNamesOffset()
 
 int32_t OffsetFinder::FindEnumUnderlayingTypeOffset()
 {
+	const int32 UEnumSize = ObjectArray::FindClassFast("Enum").GetStructSize();
+
 	std::vector<std::pair<void*, UEEnum::EUnderlyingType>> Infos;
 	Infos.push_back({ ObjectArray::FindObjectFast("ENetRole", EClassCastFlags::Enum).GetAddress(), UEEnum::EUnderlyingType::uint8 });
 	Infos.push_back({ ObjectArray::FindObjectFast("ETraceTypeQuery", EClassCastFlags::Enum).GetAddress(), UEEnum::EUnderlyingType::uint8 });
 
-	int UEnumUnderlayingTypeOffset = FindOffset(Infos, Decryption::UEnum_UnderlyingType, OffsetFinderMinValue, 0xA0);
+	int UEnumUnderlayingTypeOffset = FindOffset(Infos, Decryption::UEnum_UnderlyingType, OffsetFinderMinValue, UEnumSize);
 
 	if (UEnumUnderlayingTypeOffset == OffsetNotFound)
 	{
 		Infos[0] = { ObjectArray::FindObjectFast("EAlphaBlendOption", EClassCastFlags::Enum).GetAddress(), UEEnum::EUnderlyingType::uint8 };
 		Infos[1] = { ObjectArray::FindObjectFast("EUpdateRateShiftBucket", EClassCastFlags::Enum).GetAddress(), UEEnum::EUnderlyingType::uint8 };
 
-		UEnumUnderlayingTypeOffset = FindOffset(Infos, Decryption::UEnum_UnderlyingType, OffsetFinderMinValue, 0xA0);
+		UEnumUnderlayingTypeOffset = FindOffset(Infos, Decryption::UEnum_UnderlyingType, OffsetFinderMinValue, UEnumSize);
 	}
 
 	Settings::Internal::bHasUnderlayingTypeInUEnum = UEnumUnderlayingTypeOffset != OffsetNotFound;

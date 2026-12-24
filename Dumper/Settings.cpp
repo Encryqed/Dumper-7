@@ -29,7 +29,7 @@ void Settings::InitWeakObjectPtrSettings()
 	const UEStruct SoftObjectPath = ObjectArray::FindStructFast("SoftObjectPath");
 
 	constexpr int32 SizeOfFFWeakObjectPtr = 0x08;
-	constexpr int32 OldUnrealAssetPtrSize = 0x10;
+	constexpr int32 OldUnrealAssetPtrSize = sizeof(void*) + 0x08;
 	const int32 SizeOfSoftObjectPath = SoftObjectPath ? SoftObjectPath.GetStructSize() : OldUnrealAssetPtrSize;
 
 	Settings::Internal::bIsWeakObjectPtrWithoutTag = Asset.GetSize() <= (SizeOfSoftObjectPath + SizeOfFFWeakObjectPtr);

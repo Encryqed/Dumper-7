@@ -103,6 +103,7 @@ void Off::InSDK::ProcessEvent::InitPE(const int32 Index, const char* const Modul
 
 void Off::InSDK::Find::InitFindFunctionChecked()
 {
+#if defined(_WIN64)
 	const void* StringRefAddr = Platform::FindByStringInAllSections<false, wchar_t>(L"Failed to find function %s in %s", 0x0, 0x0, Settings::General::bSearchOnlyExecutableSectionsForStrings);
 
 	if (!StringRefAddr)
@@ -156,6 +157,7 @@ void Off::InSDK::Find::InitFindFunctionChecked()
 
 	Off::InSDK::Find::FindFunctionCheckedOffset = Platform::GetOffset(reinterpret_cast<void*>(FuncStart));
 	std::cerr << std::format("Off::InSDK::Find::FindFunctionChecked: 0x{:X}\n\n", Off::InSDK::Find::FindFunctionCheckedOffset);
+#endif
 }
 
 /* UWorld */
