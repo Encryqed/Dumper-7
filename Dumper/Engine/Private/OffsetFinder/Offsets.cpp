@@ -7,6 +7,7 @@
 
 #include "Unreal/ObjectArray.h"
 #include "Unreal/NameArray.h"
+#include "Unreal/Decryption.h"
 
 #include "Platform.h"
 #include "Architecture.h"
@@ -152,7 +153,14 @@ void Off::InSDK::World::InitGWorld()
 			continue;
 
 		/* Try to find a pointer to the word, aka UWorld** GWorld */
-		auto Results = Platform::FindAllAlignedValuesInProcess(Obj.GetAddress());
+		std::vector<void*> Results;
+		Platform::IterateAllSectionsWithCallback([&Results, &Obj](void* Address) -> bool
+		{
+			if (Decryption::GWorld(Address) == Obj.GetAddress())
+				Results.push_back(Address);
+
+			return false;
+		}, sizeof(void*));
 
 		void* Result = nullptr;
 		if (Results.size())
@@ -163,14 +171,14 @@ void Off::InSDK::World::InitGWorld()
 			}
 			else if (Results.size() == 2)
 			{
-				auto ObjAddress = reinterpret_cast<uintptr_t>(Obj.GetAddress());
-				auto PossibleGWorld = reinterpret_cast<volatile uintptr_t*>(Results[0]);
-				auto CurrentValue = *PossibleGWorld;
+				const void* ObjAddress = Obj.GetAddress();
+				const void* PossibleGWorld = Results[0];
+				const void* CurrentValue = Decryption::GWorld(PossibleGWorld);
 
 				for (int i = 0; CurrentValue == ObjAddress && i < 50; ++i)
 				{
 					::Sleep(1);
-					CurrentValue = *PossibleGWorld;
+					CurrentValue = Decryption::GWorld(PossibleGWorld);
 				}
 				if (CurrentValue == ObjAddress)
 				{

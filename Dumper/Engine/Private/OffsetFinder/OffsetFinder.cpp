@@ -21,7 +21,7 @@ int32_t OffsetFinder::FindUObjectFlagsOffset()
 		while (Offset != OffsetNotFound)
 		{
 			// Look for 0x43 in this object, as it is a really common value for UObject::Flags
-			Offset = FindOffset(std::vector{ std::pair{ ObjectArray::GetByIndex(i).GetAddress(), EnumFlagValueToSearch } }, Offset, 0x40);
+			Offset = FindOffset(std::vector{ std::pair{ ObjectArray::GetByIndex(i).GetAddress(), EnumFlagValueToSearch } }, Decryption::UObject_Flags, Offset, 0x40);
 
 			if (Offset == OffsetNotFound)
 				break; // Early exit
@@ -36,7 +36,7 @@ int32_t OffsetFinder::FindUObjectFlagsOffset()
 				if (Counter++ == 0x100)
 					break;
 
-				const int32 TypedValueAtOffset = *reinterpret_cast<int32*>(reinterpret_cast<uintptr_t>(Obj.GetAddress()) + Offset);
+				const int32 TypedValueAtOffset = Decryption::UObject_Flags(static_cast<const uint8*>(Obj.GetAddress()) + Offset);
 
 				if (TypedValueAtOffset == EnumFlagValueToSearch)
 					NumObjectsWithFlagAtOffset++;
@@ -57,7 +57,7 @@ int32 OffsetFinder::FindUObjectIndexOffset()
 	Infos.emplace_back(ObjectArray::GetByIndex(0x055).GetAddress(), 0x055);
 	Infos.emplace_back(ObjectArray::GetByIndex(0x123).GetAddress(), 0x123);
 
-	return FindOffset<4>(Infos, sizeof(void*)); // Skip VTable
+	return FindOffset<4>(Infos, Decryption::UObject_Index, sizeof(void*)); // Skip VTable
 }
 
 int32 OffsetFinder::FindUObjectClassOffset()
@@ -74,8 +74,8 @@ int32 OffsetFinder::FindUObjectClassOffset()
 			const uint8* CurrentClassA = NextClassA;
 			const uint8* CurrentClassB = NextClassB;
 
-			NextClassA = *reinterpret_cast<const uint8* const*>(NextClassA + ClassPtrOffset);
-			NextClassB = *reinterpret_cast<const uint8* const*>(NextClassB + ClassPtrOffset);
+			NextClassA = Decryption::UObject_Class(NextClassA + ClassPtrOffset);
+			NextClassB = Decryption::UObject_Class(NextClassB + ClassPtrOffset);
 
 			/* If this was UObject::Class it would never be invalid. The pointer would simply point to itself.*/
 			if (!NextClassA || !NextClassB || Platform::IsBadReadPtr(NextClassA) || Platform::IsBadReadPtr(NextClassB))
@@ -94,7 +94,7 @@ int32 OffsetFinder::FindUObjectClassOffset()
 	int32 Offset = 0;
 	while (Offset != OffsetNotFound)
 	{
-		Offset = GetValidPointerOffset<true>(ObjA, ObjB, Offset + sizeof(void*), 0x50);
+		Offset = GetValidPointerOffset<true>(ObjA, ObjB, Decryption::UObject_Class, Offset + sizeof(void*), 0x50);
 
 		if (IsValidCyclicUClassPtrOffset(ObjA, ObjB, Offset))
 			return Offset;
@@ -148,7 +148,7 @@ int32 FindNameOffsetForSomeClass(std::function<bool(int32 Value)> IsPotentialVal
 		PossibleOffsets.push_back(ValueInfo{ i });
 	}
 
-	auto GetDataAtOffsetAsInt = [](const void* Ptr, int32 Offset) -> uint32 { return *reinterpret_cast<const uint32*>(reinterpret_cast<const uintptr_t>(Ptr) + Offset); };
+	auto GetDataAtOffsetAsInt = [](const void* Ptr, int32 Offset) -> uint32 { return static_cast<uint32>(Decryption::FName_CompIdx(static_cast<const uint8*>(Ptr) + Offset)); };
 
 	int NumObjectsConsidered = 0;
 
@@ -245,7 +245,7 @@ int32 OffsetFinder::FindUObjectOuterOffset()
 
 		while (Offset != OffsetNotFound)
 		{
-			Offset = GetValidPointerOffset(ObjA, ObjB, Offset + sizeof(void*), 0x50);
+			Offset = GetValidPointerOffset(ObjA, ObjB, Decryption::UObject_Outer, Offset + sizeof(void*), 0x50);
 
 			// Make sure we didn't re-find the Class offset or Index (if the Index filed is a valid pionter for some ungodly reason). 
 			if (Offset != Off::UObject::Class && Offset != Off::UObject::Index)
@@ -283,9 +283,9 @@ void OffsetFinder::FixupHardcodedOffsets()
 		*/
 
 		const int32 OffsetToCheck = Off::FField::Owner + 0x8;
-		const void* PossibleNextPtrOrBool0 = *(void**)((uint8*)ObjectArray::FindClassFast("Actor").GetChildProperties().GetAddress() + OffsetToCheck);
-		const void* PossibleNextPtrOrBool1 = *(void**)((uint8*)ObjectArray::FindClassFast("ActorComponent").GetChildProperties().GetAddress() + OffsetToCheck);
-		const void* PossibleNextPtrOrBool2 = *(void**)((uint8*)ObjectArray::FindClassFast("Pawn").GetChildProperties().GetAddress() + OffsetToCheck);
+		const void* PossibleNextPtrOrBool0 = Decryption::FField_Next((uint8*)ObjectArray::FindClassFast("Actor").GetChildProperties().GetAddress() + OffsetToCheck);
+		const void* PossibleNextPtrOrBool1 = Decryption::FField_Next((uint8*)ObjectArray::FindClassFast("ActorComponent").GetChildProperties().GetAddress() + OffsetToCheck);
+		const void* PossibleNextPtrOrBool2 = Decryption::FField_Next((uint8*)ObjectArray::FindClassFast("Pawn").GetChildProperties().GetAddress() + OffsetToCheck);
 
 		auto IsValidPtr = [](const void* a) -> bool
 		{
@@ -311,8 +311,8 @@ void OffsetFinder::InitFNameSettings()
 
 	const uint8* NameAddress = static_cast<const uint8*>(FirstObject.GetFName().GetAddress());
 
-	const int32 FNameFirstInt /* ComparisonIndex */ = *reinterpret_cast<const int32*>(NameAddress);
-	const int32 FNameSecondInt /* [Number/DisplayIndex] */ = *reinterpret_cast<const int32*>(NameAddress + 0x4);
+	const int32 FNameFirstInt /* ComparisonIndex */ = Decryption::FName_CompIdx(NameAddress);
+	const int32 FNameSecondInt /* [Number/DisplayIndex] */ = Decryption::FName_CompIdx(NameAddress + 0x4);
 
 	/* Some games move 'Name' before 'Class'. Just substract the offset of 'Name' with the offset of the member that follows right after it, to get an estimate of sizeof(FName). */
 	const int32 FNameSize = !Settings::Internal::bIsObjectNameBeforeClass ? (Off::UObject::Outer - Off::UObject::Name) : (Off::UObject::Class - Off::UObject::Name);
@@ -398,8 +398,8 @@ void OffsetFinder::PostInitFNameSettings()
 
 	const uint8* NameAddress = static_cast<const uint8*>(PlayerStart.GetFName().GetAddress());
 
-	const int32 FNameFirstInt /* ComparisonIndex */ = *reinterpret_cast<const int32*>(NameAddress);
-	const int32 FNameSecondInt /* [Number/DisplayIndex] */ = *reinterpret_cast<const int32*>(NameAddress + 0x4);
+	const int32 FNameFirstInt /* ComparisonIndex */ = Decryption::FName_CompIdx(NameAddress);
+	const int32 FNameSecondInt /* [Number/DisplayIndex] */ = Decryption::FName_CompIdx(NameAddress + 0x4);
 
 	if (FNameSize == 0x8 && FNameFirstInt == FNameSecondInt) /* WITH_CASE_PRESERVING_NAME + FNAME_OUTLINE_NUMBER */
 	{
@@ -447,7 +447,7 @@ int32 OffsetFinder::FindUFieldNextOffset()
 	const auto HighestUObjectOffset = std::max({ Off::UObject::Index, Off::UObject::Name, Off::UObject::Flags, Off::UObject::Outer, Off::UObject::Class });
 #define max(a,b)            (((a) > (b)) ? (a) : (b))
 
-	return GetValidPointerOffset(KismetSystemLibraryChild, KismetStringLibraryChild, Align(HighestUObjectOffset + 0x4, static_cast<int>(sizeof(void*))), 0x60);
+	return GetValidPointerOffset(KismetSystemLibraryChild, KismetStringLibraryChild, Decryption::UField_Next, Align(HighestUObjectOffset + 0x4, static_cast<int>(sizeof(void*))), 0x60);
 }
 
 /* FField */
@@ -456,7 +456,7 @@ int32 OffsetFinder::FindFFieldNextOffset()
 	const void* GuidChildren = ObjectArray::FindStructFast("Guid").GetChildProperties().GetAddress();
 	const void* VectorChildren = ObjectArray::FindStructFast("Vector").GetChildProperties().GetAddress();
 
-	return GetValidPointerOffset(GuidChildren, VectorChildren, Off::FField::Owner + 0x8, 0x48);
+	return GetValidPointerOffset(GuidChildren, VectorChildren, Decryption::FField_Next, Off::FField::Owner + 0x8, 0x48);
 }
 
 int32 OffsetFinder::FindFFieldNameOffset()
@@ -536,7 +536,7 @@ int32_t OffsetFinder::FindFFieldEditorOnlyMetaDataOffset()
 			continue;
 		}
 
-		const int32 Offset = GetValidPointerOffset<false>(GuidChild1.GetAddress(), GuidChild2.GetAddress(), StartingOffset, 0x40);
+		const int32 Offset = GetValidPointerOffset<false>(GuidChild1.GetAddress(), GuidChild2.GetAddress(), Decryption::FField_EditorOnlyMetadata, StartingOffset, 0x40);
 		StartingOffset = Offset + sizeof(void*);
 
 		if (Offset == OffsetNotFound)
@@ -545,8 +545,8 @@ int32_t OffsetFinder::FindFFieldEditorOnlyMetaDataOffset()
 		if (!IsPotentiallyValidOffset(Offset))
 			continue;
 
-		const TMap<Name08Byte, FString>* PossibleMetaDataPtr1 = *reinterpret_cast<TMap<Name08Byte, FString>**>(reinterpret_cast<uintptr_t>(GuidChild1.GetAddress()) + Offset);
-		const TMap<Name08Byte, FString>* PossibleMetaDataPtr2 = *reinterpret_cast<TMap<Name08Byte, FString>**>(reinterpret_cast<uintptr_t>(GuidChild2.GetAddress()) + Offset);
+		const TMap<Name08Byte, FString>* PossibleMetaDataPtr1 = reinterpret_cast<const TMap<Name08Byte, FString>*>(Decryption::FField_EditorOnlyMetadata(static_cast<const uint8*>(GuidChild1.GetAddress()) + Offset));
+		const TMap<Name08Byte, FString>* PossibleMetaDataPtr2 = reinterpret_cast<const TMap<Name08Byte, FString>*>(Decryption::FField_EditorOnlyMetadata(static_cast<const uint8*>(GuidChild2.GetAddress()) + Offset));
 
 		if (!PossibleMetaDataPtr1 || !PossibleMetaDataPtr2 || Platform::IsBadReadPtr(PossibleMetaDataPtr1) || Platform::IsBadReadPtr(PossibleMetaDataPtr2))
 			continue;
@@ -589,7 +589,7 @@ int32 OffsetFinder::FindFFieldClassOffset()
 	const UEFField GuidChild = ObjectArray::FindStructFast("Guid").GetChildProperties();
 	const UEFField VectorChild = ObjectArray::FindStructFast("Vector").GetChildProperties();
 
-	return GetValidPointerOffset<false>(GuidChild.GetAddress(), VectorChild.GetAddress(), 0x8, 0x30, true);
+	return GetValidPointerOffset<false>(GuidChild.GetAddress(), VectorChild.GetAddress(), Decryption::FField_Class, 0x8, 0x30, true);
 }
 
 // This function assumes that the EnumObj passed in is valid and that the values of the enum are starting at 0
@@ -658,7 +658,7 @@ int32_t OffsetFinder::FindFieldClassCastFlagsOffset()
 	Infos.push_back({ GuidChild.GetClass().GetAddress(),   EClassCastFlags::Field | EClassCastFlags::Property | EClassCastFlags::NumericProperty | EClassCastFlags::IntProperty  });
 	Infos.push_back({ ColourChild.GetClass().GetAddress(), EClassCastFlags::Field | EClassCastFlags::Property | EClassCastFlags::NumericProperty | EClassCastFlags::ByteProperty });
 
-	const int32_t Offset = FindOffset(Infos, sizeof(void*), 0x30);
+	const int32_t Offset = FindOffset(Infos, Decryption::FFieldClass_CastFlags, sizeof(void*), 0x30);
 
 	return Offset != OffsetNotFound ? Offset : 0x10;
 }
@@ -734,14 +734,14 @@ int32_t OffsetFinder::FindEnumUnderlayingTypeOffset()
 	Infos.push_back({ ObjectArray::FindObjectFast("ENetRole", EClassCastFlags::Enum).GetAddress(), UEEnum::EUnderlyingType::uint8 });
 	Infos.push_back({ ObjectArray::FindObjectFast("ETraceTypeQuery", EClassCastFlags::Enum).GetAddress(), UEEnum::EUnderlyingType::uint8 });
 
-	int UEnumUnderlayingTypeOffset = FindOffset(Infos, OffsetFinderMinValue, 0xA0);
+	int UEnumUnderlayingTypeOffset = FindOffset(Infos, Decryption::UEnum_UnderlyingType, OffsetFinderMinValue, 0xA0);
 
 	if (UEnumUnderlayingTypeOffset == OffsetNotFound)
 	{
 		Infos[0] = { ObjectArray::FindObjectFast("EAlphaBlendOption", EClassCastFlags::Enum).GetAddress(), UEEnum::EUnderlyingType::uint8 };
 		Infos[1] = { ObjectArray::FindObjectFast("EUpdateRateShiftBucket", EClassCastFlags::Enum).GetAddress(), UEEnum::EUnderlyingType::uint8 };
 
-		UEnumUnderlayingTypeOffset = FindOffset(Infos, OffsetFinderMinValue, 0xA0);
+		UEnumUnderlayingTypeOffset = FindOffset(Infos, Decryption::UEnum_UnderlyingType, OffsetFinderMinValue, 0xA0);
 	}
 
 	Settings::Internal::bHasUnderlayingTypeInUEnum = UEnumUnderlayingTypeOffset != OffsetNotFound;
@@ -757,7 +757,7 @@ int32 OffsetFinder::FindSuperOffset()
 	Infos.push_back({ ObjectArray::FindObjectFast("Struct").GetAddress(), ObjectArray::FindObjectFast("Field").GetAddress() });
 	Infos.push_back({ ObjectArray::FindObjectFast("Class").GetAddress(), ObjectArray::FindObjectFast("Struct").GetAddress() });
 
-	return FindOffset(Infos);
+	return FindOffset(Infos, Decryption::UStruct_SuperStruct);
 }
 
 int32 OffsetFinder::FindChildOffset()
@@ -771,7 +771,7 @@ int32 OffsetFinder::FindChildOffset()
 		Infos.push_back({ ObjectArray::FindObjectFast("Vector2D").GetAddress(), ObjectArray::FindObjectFastInOuter("X", "Vector2D").GetAddress() });
 		Infos.push_back({ ObjectArray::FindObjectFast("Guid").GetAddress(), ObjectArray::FindObjectFastInOuter("A","Guid").GetAddress() });
 
-		return FindOffset(Infos, 0x14);
+		return FindOffset(Infos, Decryption::UStruct_Children, 0x14);
 	}
 
 	Infos.push_back({ ObjectArray::FindObjectFast("PlayerController").GetAddress(), ObjectArray::FindObjectFastInOuter("WasInputKeyJustReleased", "PlayerController").GetAddress() });
@@ -779,7 +779,7 @@ int32 OffsetFinder::FindChildOffset()
 
 	Settings::Internal::bUseFProperty = true;
 
-	return FindOffset(Infos);
+	return FindOffset(Infos, Decryption::UStruct_Children);
 }
 
 int32 OffsetFinder::FindChildPropertiesOffset()
@@ -787,7 +787,7 @@ int32 OffsetFinder::FindChildPropertiesOffset()
 	const void* ObjA = ObjectArray::FindStructFast("Color").GetAddress();
 	const void* ObjB = ObjectArray::FindStructFast("Guid").GetAddress();
 
-	return GetValidPointerOffset(ObjA, ObjB, Off::UStruct::Children + 0x08, 0x80);
+	return GetValidPointerOffset(ObjA, ObjB, Decryption::UStruct_ChildProperties, Off::UStruct::Children + 0x08, 0x80);
 }
 
 int32 OffsetFinder::FindStructSizeOffset()
@@ -797,7 +797,7 @@ int32 OffsetFinder::FindStructSizeOffset()
 	Infos.push_back({ ObjectArray::FindObjectFast("Color").GetAddress(), 0x04 });
 	Infos.push_back({ ObjectArray::FindObjectFast("Guid").GetAddress(), 0x10 });
 
-	return FindOffset(Infos);
+	return FindOffset(Infos, Decryption::UStruct_Size);
 }
 
 int32 OffsetFinder::FindMinAlignmentOffset()
@@ -815,7 +815,7 @@ int32 OffsetFinder::FindMinAlignmentOffset()
 		Infos.push_back({ ObjectArray::FindObjectFast("PlayerController").GetAddress(), 0x8 });
 	}
 
-	return FindOffset(Infos);
+	return FindOffset(Infos, Decryption::UStruct_MinAlignment);
 }
 
 int32_t OffsetFinder::FindStructBaseChainOffset()
@@ -880,7 +880,7 @@ int32 OffsetFinder::FindFunctionFlagsOffset()
 	if (Infos[2].first == nullptr)
 		Infos[2].first = ObjectArray::FindObjectFast("FOV", EClassCastFlags::Function).GetAddress();
 
-	const int32 Ret = FindOffset(Infos);
+	const int32 Ret = FindOffset(Infos, Decryption::UFunction_FunctionFlags);
 
 	if (Ret != OffsetNotFound)
 		return Ret;
@@ -888,7 +888,7 @@ int32 OffsetFinder::FindFunctionFlagsOffset()
 	for (auto& [_, Flags] : Infos)
 		Flags |= EFunctionFlags::RequiredAPI;
 
-	return FindOffset(Infos);
+	return FindOffset(Infos, Decryption::UFunction_FunctionFlags);
 }
 
 int32 OffsetFinder::FindFunctionNativeFuncOffset()
@@ -905,8 +905,8 @@ int32 OffsetFinder::FindFunctionNativeFuncOffset()
 
 	for (int i = 0x30; i < 0x140; i += sizeof(void*))
 	{
-		if (Platform::IsAddressInProcessRange(*reinterpret_cast<uintptr_t*>(WasInputKeyJustPressed + i)) &&
-			Platform::IsAddressInProcessRange(*reinterpret_cast<uintptr_t*>(ToggleSpeaking + i)) && Platform::IsAddressInProcessRange(*reinterpret_cast<uintptr_t*>(SwitchLevel_Or_FOV + i)))
+		if (Platform::IsAddressInProcessRange(Decryption::UFunction_ExecFunction(reinterpret_cast<const void*>(WasInputKeyJustPressed + i))) &&
+			Platform::IsAddressInProcessRange(Decryption::UFunction_ExecFunction(reinterpret_cast<const void*>(ToggleSpeaking + i))) && Platform::IsAddressInProcessRange(Decryption::UFunction_ExecFunction(reinterpret_cast<const void*>(SwitchLevel_Or_FOV + i))))
 			return i;
 	}
 
@@ -921,7 +921,7 @@ int32 OffsetFinder::FindCastFlagsOffset()
 	Infos.push_back({ ObjectArray::FindObjectFast("Actor").GetAddress(), EClassCastFlags::Actor });
 	Infos.push_back({ ObjectArray::FindObjectFast("Class").GetAddress(), EClassCastFlags::Field | EClassCastFlags::Struct | EClassCastFlags::Class });
 
-	return FindOffset(Infos);
+	return FindOffset(Infos, Decryption::UClass_CastFlags);
 }
 
 int32 OffsetFinder::FindDefaultObjectOffset()
@@ -931,7 +931,7 @@ int32 OffsetFinder::FindDefaultObjectOffset()
 	Infos.push_back({ ObjectArray::FindClassFast("Object").GetAddress(), ObjectArray::FindObjectFast("Default__Object").GetAddress() });
 	Infos.push_back({ ObjectArray::FindClassFast("Field").GetAddress(), ObjectArray::FindObjectFast("Default__Field").GetAddress() });
 
-	return FindOffset(Infos, 0x28, 0x200);
+	return FindOffset(Infos, Decryption::UClass_ClassDefaultObject, 0x28, 0x200);
 }
 
 int32 OffsetFinder::FindImplementedInterfacesOffset()
@@ -965,7 +965,7 @@ int32 OffsetFinder::FindElementSizeOffset()
 	Infos.push_back({ Guid.FindMember("C").GetAddress(), 0x04 });
 	Infos.push_back({ Guid.FindMember("D").GetAddress(), 0x04 });
 
-	return FindOffset(Infos);
+	return FindOffset(Infos, Decryption::Property_ElementSize);
 }
 
 int32 OffsetFinder::FindArrayDimOffset()
@@ -981,7 +981,7 @@ int32 OffsetFinder::FindArrayDimOffset()
 	const int32 MinOffset = Off::Property::ElementSize - 0x10;
 	const int32 MaxOffset = Off::Property::ElementSize + 0x10;
 
-	return FindOffset(Infos, MinOffset, MaxOffset);
+	return FindOffset(Infos, Decryption::Property_ArrayDim, MinOffset, MaxOffset);
 }
 
 int32 OffsetFinder::FindPropertyFlagsOffset()
@@ -997,7 +997,7 @@ int32 OffsetFinder::FindPropertyFlagsOffset()
 	Infos.push_back({ Guid.FindMember("A").GetAddress(), GuidMemberFlags });
 	Infos.push_back({ Color.FindMember("R").GetAddress(), ColorMemberFlags });
 
-	int FlagsOffset = FindOffset(Infos);
+	int FlagsOffset = FindOffset(Infos, Decryption::Property_PropertyFlags);
 
 	// Same flags without AccessSpecifier
 	if (FlagsOffset == OffsetNotFound)
@@ -1005,7 +1005,7 @@ int32 OffsetFinder::FindPropertyFlagsOffset()
 		Infos[0].second |= EPropertyFlags::NativeAccessSpecifierPublic;
 		Infos[1].second |= EPropertyFlags::NativeAccessSpecifierPublic;
 
-		FlagsOffset = FindOffset(Infos);
+		FlagsOffset = FindOffset(Infos, Decryption::Property_PropertyFlags);
 	}
 
 	return FlagsOffset;
@@ -1022,7 +1022,7 @@ int32 OffsetFinder::FindOffsetInternalOffset()
 	Infos.push_back({ Color.FindMember("G").GetAddress(), 0x01 });
 	Infos.push_back({ Guid.FindMember("C").GetAddress(), 0x08 });
 
-	return FindOffset(Infos);
+	return FindOffset(Infos, Decryption::Property_Offset_Internal);
 }
 
 /* BoolProperty */
@@ -1050,7 +1050,7 @@ int32 OffsetFinder::FindObjectPropertyClassOffset()
 	Infos.push_back({ Controller.FindMember("Pawn").GetAddress(), ObjectArray::FindClassFast("Pawn").GetAddress() });
 	Infos.push_back({ ObjectArray::FindClassFast("World").FindMember("PersistentLevel").GetAddress(), ObjectArray::FindClassFast("Level").GetAddress() });
 
-	return FindOffset(Infos, Off::Property::Offset_Internal);
+	return FindOffset(Infos, Decryption::ObjectProperty_PropertyClass, Off::Property::Offset_Internal);
 }
 
 /* EnumProperty */
@@ -1075,7 +1075,7 @@ int32 OffsetFinder::FindEnumPropertyBaseOffset()
 	Infos.push_back({ AutoPossessAIMember , AutoPossessAI });
 
 	// EnumProperty::Enum is the 2nd member after 'NumericProperty UnderlayingType'
-	return FindOffset(Infos, Off::Property::Offset_Internal) - sizeof(void*);
+	return FindOffset(Infos, Decryption::EnumProperty_Enum, Off::Property::Offset_Internal) - sizeof(void*);
 }
 
 /* ByteProperty */
@@ -1099,7 +1099,7 @@ int32 OffsetFinder::FindBytePropertyEnumOffset()
 	Infos.push_back({ const_cast<void*>(GameTraceChannel1), CollisionResponseEnum });
 	Infos.push_back({ const_cast<void*>(GameTraceChannel2), CollisionResponseEnum });
 
-	return FindOffset(Infos, Off::Property::Offset_Internal);
+	return FindOffset(Infos, Decryption::ByteProperty_Enum, Off::Property::Offset_Internal);
 }
 
 /* StructProperty */
@@ -1123,7 +1123,7 @@ int32 OffsetFinder::FindStructPropertyStructOffset()
 	Infos.push_back({ const_cast<void*>(v1), VectorClass });
 	Infos.push_back({ const_cast<void*>(v2), VectorClass });
 
-	return FindOffset(Infos, Off::Property::Offset_Internal);
+	return FindOffset(Infos, Decryption::StructProperty_Struct, Off::Property::Offset_Internal);
 }
 
 /* DelegateProperty */
@@ -1147,7 +1147,7 @@ int32 OffsetFinder::FindDelegatePropertySignatureFunctionOffset()
 	Infos.push_back({ const_cast<void*>(Delegate1), DelegateSignature });
 	Infos.push_back({ const_cast<void*>(Delegate2), DelegateSignature });
 
-	return FindOffset(Infos, Off::Property::Offset_Internal);
+	return FindOffset(Infos, Decryption::DelegateProperty_SignatureFunction, Off::Property::Offset_Internal);
 }
 
 /* ArrayProperty */
@@ -1158,7 +1158,7 @@ int32 OffsetFinder::FindInnerTypeOffset(const int32 PropertySize)
 
 	if (const UEProperty Property = ObjectArray::FindClassFast("GameViewportClient").FindMember("DebugProperties", EClassCastFlags::ArrayProperty))
 	{
-		void* AddressToCheck = Decryption::OffsetFinder_PropertySizePointer(reinterpret_cast<const uint8*>(Property.GetAddress()) + PropertySize);
+		void* AddressToCheck = Decryption::ArrayProperty_Inner(reinterpret_cast<const uint8*>(Property.GetAddress()) + PropertySize);
 
 		if (Platform::IsBadReadPtr(AddressToCheck))
 			return PropertySize + sizeof(void*);
@@ -1175,7 +1175,7 @@ int32 OffsetFinder::FindSetPropertyBaseOffset(const int32 PropertySize)
 
 	if (const auto Object = ObjectArray::FindStructFast("LevelCollection").FindMember("Levels", EClassCastFlags::SetProperty))
 	{
-		const void* AddressToCheck = Decryption::OffsetFinder_PropertySizePointer(reinterpret_cast<const uint8*>(Object.GetAddress()) + PropertySize);
+		const void* AddressToCheck = Decryption::SetProperty_ElementProp(reinterpret_cast<const uint8*>(Object.GetAddress()) + PropertySize);
 
 		if (Platform::IsBadReadPtr(AddressToCheck))
 			return PropertySize + sizeof(void*);
@@ -1193,7 +1193,7 @@ int32 OffsetFinder::FindMapPropertyBaseOffset(const int32 PropertySize)
 
 	if (const auto Object = ObjectArray::FindClassFast("UserDefinedEnum").FindMember("DisplayNameMap", EClassCastFlags::MapProperty))
 	{
-		const void* AddressToCheck = Decryption::OffsetFinder_PropertySizePointer(reinterpret_cast<const uint8*>(Object.GetAddress()) + PropertySize);
+		const void* AddressToCheck = Decryption::MapProperty_KeyProperty(reinterpret_cast<const uint8*>(Object.GetAddress()) + PropertySize);
 
 		if (Platform::IsBadReadPtr(AddressToCheck))
 			return PropertySize + sizeof(void*);

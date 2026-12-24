@@ -12,8 +12,8 @@ namespace OffsetFinder
 	constexpr int32 OffsetFinderMinValue = Platform::Is32Bit() ? 0x18 : 0x28;
 	constexpr int32 OffsetFinderMaxValue = 0x1A0;
 
-	template<int Alignement = 4, typename T>
-	inline int32_t FindOffset(const std::vector<std::pair<void*, T>>& ObjectValuePair, int MinOffset = OffsetFinderMinValue, int MaxOffset = OffsetFinderMaxValue)
+	template<int Alignement = 4, typename T, typename DecryptedType>
+	inline int32_t FindOffset(const std::vector<std::pair<void*, T>>& ObjectValuePair, DecryptedType (*Decrypt)(const void*), int MinOffset = OffsetFinderMinValue, int MaxOffset = OffsetFinderMaxValue)
 	{
 		int32_t HighestFoundOffset = MinOffset;
 		bool bFoundOffset = false;
@@ -28,7 +28,7 @@ namespace OffsetFinder
 
 			for (int j = HighestFoundOffset; j < MaxOffset; j += Alignement)
 			{
-				const T TypedValueAtOffset = *reinterpret_cast<T*>(static_cast<uint8_t*>(ObjectValuePair[i].first) + j);
+				const T TypedValueAtOffset = static_cast<T>(Decrypt(static_cast<const uint8_t*>(ObjectValuePair[i].first) + j));
 
 				if (TypedValueAtOffset == ObjectValuePair[i].second && j >= HighestFoundOffset)
 				{
@@ -48,8 +48,16 @@ namespace OffsetFinder
 		return bFoundOffset ? HighestFoundOffset : OffsetNotFound;
 	}
 
+	template<int Alignement = 4, typename T>
+	inline int32_t FindOffset(const std::vector<std::pair<void*, T>>& ObjectValuePair, int MinOffset = OffsetFinderMinValue, int MaxOffset = OffsetFinderMaxValue)
+	{
+		T (*ReadValue)(const void*) = [](const void* Address) -> T { return *static_cast<const T*>(Address); };
+
+		return FindOffset<Alignement>(ObjectValuePair, ReadValue, MinOffset, MaxOffset);
+	}
+
 	template<bool bCheckForVft = true>
-	inline int32_t GetValidPointerOffset(const void* PtrObjA, const void* PtrObjB, int32_t StartingOffset, int32_t MaxOffset, bool bNeedsToBeInProcessMemory = false)
+	inline int32_t GetValidPointerOffset(const void* PtrObjA, const void* PtrObjB, uint8_t* (*Decrypt)(const void*), int32_t StartingOffset, int32_t MaxOffset, bool bNeedsToBeInProcessMemory = false)
 	{
 		const uint8_t* ObjA = static_cast<const uint8_t*>(PtrObjA);
 		const uint8_t* ObjB = static_cast<const uint8_t*>(PtrObjB);
@@ -59,12 +67,15 @@ namespace OffsetFinder
 
 		for (int j = StartingOffset; j <= MaxOffset; j += sizeof(void*))
 		{
-			const bool bIsAValid = !Platform::IsBadReadPtr(*reinterpret_cast<void* const*>(ObjA + j)) && (bCheckForVft ? !Platform::IsBadReadPtr(**reinterpret_cast<void** const*>(ObjA + j)) : true);
-			const bool bIsBValid = !Platform::IsBadReadPtr(*reinterpret_cast<void* const*>(ObjB + j)) && (bCheckForVft ? !Platform::IsBadReadPtr(**reinterpret_cast<void** const*>(ObjB + j)) : true);
+			const void* PtrA = Decrypt(ObjA + j);
+			const void* PtrB = Decrypt(ObjB + j);
+
+			const bool bIsAValid = !Platform::IsBadReadPtr(PtrA) && (bCheckForVft ? !Platform::IsBadReadPtr(*static_cast<void* const*>(PtrA)) : true);
+			const bool bIsBValid = !Platform::IsBadReadPtr(PtrB) && (bCheckForVft ? !Platform::IsBadReadPtr(*static_cast<void* const*>(PtrB)) : true);
 
 			if (bNeedsToBeInProcessMemory)
 			{
-				if (!Platform::IsAddressInProcessRange(*reinterpret_cast<void* const*>(ObjA + j)) || !Platform::IsAddressInProcessRange(*reinterpret_cast<void* const*>(ObjB + j)))
+				if (!Platform::IsAddressInProcessRange(PtrA) || !Platform::IsAddressInProcessRange(PtrB))
 					continue;
 			}
 
@@ -74,6 +85,14 @@ namespace OffsetFinder
 
 		return OffsetNotFound;
 	};
+
+	template<bool bCheckForVft = true>
+	inline int32_t GetValidPointerOffset(const void* PtrObjA, const void* PtrObjB, int32_t StartingOffset, int32_t MaxOffset, bool bNeedsToBeInProcessMemory = false)
+	{
+		uint8_t* (*ReadPointer)(const void*) = [](const void* Address) -> uint8_t* { return *static_cast<uint8_t* const*>(Address); };
+
+		return GetValidPointerOffset<bCheckForVft>(PtrObjA, PtrObjB, ReadPointer, StartingOffset, MaxOffset, bNeedsToBeInProcessMemory);
+	}
 
 	/* UObject */
 	int32_t FindUObjectFlagsOffset();

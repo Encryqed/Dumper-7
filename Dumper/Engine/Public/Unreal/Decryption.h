@@ -32,10 +32,10 @@ namespace Decryption
 	inline uint8_t* (*EnumProperty_Enum)(const void* MemberAddress)                     = [](const void* MemberAddress) -> uint8_t* { return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress)); };
 	inline uint8_t* (*FieldPathProperty_FieldClass)(const void* MemberAddress)          = [](const void* MemberAddress) -> uint8_t* { return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress)); };
 	inline uint8_t* (*OptionalProperty_ValueProperty)(const void* MemberAddress)        = [](const void* MemberAddress) -> uint8_t* { return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress)); };
-	inline uint8_t* (*OffsetFinder_PropertySizePointer)(const void* MemberAddress)      = [](const void* MemberAddress) -> uint8_t* { return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress)); };
 	inline uint8_t* (*ObjectArray_ObjectsPtr)(const void* MemberAddress)                = [](const void* MemberAddress) -> uint8_t* { return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress)); };
 	inline uint8_t* (*ObjectArray_ChunkPtr)(const void* MemberAddress)                  = [](const void* MemberAddress) -> uint8_t* { return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress)); };
 	inline uint8_t* (*ObjectArray_FUObjectItem_Object)(const void* MemberAddress)       = [](const void* MemberAddress) -> uint8_t* { return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress)); };
+	inline uint8_t* (*GWorld)(const void* MemberAddress)                                = [](const void* MemberAddress) -> uint8_t* { return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress)); };
 
 	// Value decryptors (encrypted -> decrypted value)
 	inline int32_t  (*UObject_Flags)(const void* Address)             = [](const void* Address) -> int32_t  { return *reinterpret_cast<const int32_t*>(Address); };
@@ -68,7 +68,7 @@ namespace Decryption
  *       const uintptr_t Stored = *reinterpret_cast<const uintptr_t*>(MemberAddress);
  *       const uintptr_t Key = 0xDEADBEEFULL;
  *       void* const DecryptedPtr = reinterpret_cast<void*>(Stored ^ Key);
- *       return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(DecryptedPtr));
+ *       return static_cast<uint8_t*>(DecryptedPtr);
  *   })
  *
  * Example value (with key 4 bytes after the member):
@@ -105,7 +105,6 @@ namespace Decryption
 #define DECRYPT_EnumProperty_Enum(L)                     (Decryption::EnumProperty_Enum = (L));
 #define DECRYPT_FieldPathProperty_FieldClass(L)          (Decryption::FieldPathProperty_FieldClass = (L));
 #define DECRYPT_OptionalProperty_ValueProperty(L)        (Decryption::OptionalProperty_ValueProperty = (L));
-#define DECRYPT_OffsetFinder_PropertySizePointer(L)      (Decryption::OffsetFinder_PropertySizePointer = (L));
 #define DECRYPT_ObjectArray_ObjectsPtr(L)                (Decryption::ObjectArray_ObjectsPtr = (L));
 #define DECRYPT_ObjectArray_ChunkPtr(L)                  (Decryption::ObjectArray_ChunkPtr = (L));
 #define DECRYPT_ObjectArray_FUObjectItem_Object(L)       (Decryption::ObjectArray_FUObjectItem_Object = (L));
@@ -113,6 +112,7 @@ namespace Decryption
 #define DECRYPT_ObjectArray_MaxElements(L)               (Decryption::ObjectArray_MaxElements = (L));
 #define DECRYPT_ObjectArray_NumChunks(L)                 (Decryption::ObjectArray_NumChunks = (L));
 #define DECRYPT_ObjectArray_MaxChunks(L)                 (Decryption::ObjectArray_MaxChunks = (L));
+#define DECRYPT_GWorld(L)                                (Decryption::GWorld = (L));
 #define DECRYPT_UObject_Flags(L)                         (Decryption::UObject_Flags = (L));
 #define DECRYPT_UObject_Index(L)                         (Decryption::UObject_Index = (L));
 #define DECRYPT_FFieldClass_Id(L)                        (Decryption::FFieldClass_Id = (L));

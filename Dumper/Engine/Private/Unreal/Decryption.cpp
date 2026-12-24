@@ -195,11 +195,6 @@ DECRYPT_OptionalProperty_ValueProperty([](const void* MemberAddress) -> uint8_t*
 	return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress));
 })
 
-/* --- OffsetFinder (property+PropertySize pointer reads) --- */
-DECRYPT_OffsetFinder_PropertySizePointer([](const void* MemberAddress) -> uint8_t* {
-	return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress));
-})
-
 /* --- ObjectArray --- */
 DECRYPT_ObjectArray_ObjectsPtr([](const void* MemberAddress) -> uint8_t* {
 	return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress));
@@ -227,5 +222,10 @@ DECRYPT_ObjectArray_NumChunks([](const void* Address) -> int32_t {
 
 DECRYPT_ObjectArray_MaxChunks([](const void* Address) -> int32_t {
 	return *reinterpret_cast<const int32_t*>(Address);
+})
+
+/* --- GWorld --- */
+DECRYPT_GWorld([](const void* MemberAddress) -> uint8_t* {
+	return static_cast<uint8_t*>(*reinterpret_cast<void* const*>(MemberAddress));
 })
 }
