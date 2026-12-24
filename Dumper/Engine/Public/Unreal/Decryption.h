@@ -1,5 +1,7 @@
 #pragma once
 
+#include <map>
+#include <string>
 #include <cstdint>
 
 namespace Decryption
@@ -59,6 +61,9 @@ namespace Decryption
 	inline int32_t  (*ObjectArray_NumChunks)(const void* Address)     = [](const void* Address) -> int32_t  { return *reinterpret_cast<const int32_t*>(Address); };
 	inline int32_t  (*ObjectArray_MaxChunks)(const void* Address)     = [](const void* Address) -> int32_t  { return *reinterpret_cast<const int32_t*>(Address); };
 
+	inline std::map<std::string, std::string> LambdaStrs;
+	extern const char* const HelpersStr;
+
 	void Init();
 }
 
@@ -77,55 +82,68 @@ namespace Decryption
  *       const int32_t Key = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(Address) + 0x4);
  *       return Raw ^ Key;
  *   })
+ *
+ * Example helper function (shared by multiple members, must be inline):
+ *   DECRYPTION_HELPERS(
+ *       inline int32_t DecryptInt(const void* Address, uint32_t Key) { return *reinterpret_cast<const int32_t*>(Address) ^ Key; }
+ *   )
+ *
+ * Everything set here is also emitted into the SDK, make sure only to use types and functions which exist in the SDK.
+ * Decryptors can't call each other in the SDK, put shared code into DECRYPTION_HELPERS instead.
  */
-#define DECRYPT_FFieldClass_SuperClass(L)                (Decryption::FFieldClass_SuperClass = (L));
-#define DECRYPT_FField_Owner(L)                          (Decryption::FField_Owner = (L));
-#define DECRYPT_FField_Class(L)                          (Decryption::FField_Class = (L));
-#define DECRYPT_FField_Next(L)                           (Decryption::FField_Next = (L));
-#define DECRYPT_FField_EditorOnlyMetadata(L)             (Decryption::FField_EditorOnlyMetadata = (L));
-#define DECRYPT_UObject_Vft(L)                           (Decryption::UObject_Vft = (L));
-#define DECRYPT_UObject_Class(L)                         (Decryption::UObject_Class = (L));
-#define DECRYPT_UObject_Outer(L)                         (Decryption::UObject_Outer = (L));
-#define DECRYPT_UField_Next(L)                           (Decryption::UField_Next = (L));
-#define DECRYPT_UStruct_SuperStruct(L)                   (Decryption::UStruct_SuperStruct = (L));
-#define DECRYPT_UStruct_Children(L)                      (Decryption::UStruct_Children = (L));
-#define DECRYPT_UStruct_ChildProperties(L)               (Decryption::UStruct_ChildProperties = (L));
-#define DECRYPT_UClass_ClassDefaultObject(L)             (Decryption::UClass_ClassDefaultObject = (L));
-#define DECRYPT_UFunction_ExecFunction(L)                (Decryption::UFunction_ExecFunction = (L));
-#define DECRYPT_ByteProperty_Enum(L)                     (Decryption::ByteProperty_Enum = (L));
-#define DECRYPT_ObjectProperty_PropertyClass(L)          (Decryption::ObjectProperty_PropertyClass = (L));
-#define DECRYPT_ClassProperty_MetaClass(L)               (Decryption::ClassProperty_MetaClass = (L));
-#define DECRYPT_StructProperty_Struct(L)                 (Decryption::StructProperty_Struct = (L));
-#define DECRYPT_ArrayProperty_Inner(L)                   (Decryption::ArrayProperty_Inner = (L));
-#define DECRYPT_DelegateProperty_SignatureFunction(L)    (Decryption::DelegateProperty_SignatureFunction = (L));
-#define DECRYPT_MapProperty_KeyProperty(L)               (Decryption::MapProperty_KeyProperty = (L));
-#define DECRYPT_MapProperty_ValueProperty(L)             (Decryption::MapProperty_ValueProperty = (L));
-#define DECRYPT_SetProperty_ElementProp(L)               (Decryption::SetProperty_ElementProp = (L));
-#define DECRYPT_EnumProperty_UnderlayingProperty(L)      (Decryption::EnumProperty_UnderlayingProperty = (L));
-#define DECRYPT_EnumProperty_Enum(L)                     (Decryption::EnumProperty_Enum = (L));
-#define DECRYPT_FieldPathProperty_FieldClass(L)          (Decryption::FieldPathProperty_FieldClass = (L));
-#define DECRYPT_OptionalProperty_ValueProperty(L)        (Decryption::OptionalProperty_ValueProperty = (L));
-#define DECRYPT_ObjectArray_ObjectsPtr(L)                (Decryption::ObjectArray_ObjectsPtr = (L));
-#define DECRYPT_ObjectArray_ChunkPtr(L)                  (Decryption::ObjectArray_ChunkPtr = (L));
-#define DECRYPT_ObjectArray_FUObjectItem_Object(L)       (Decryption::ObjectArray_FUObjectItem_Object = (L));
-#define DECRYPT_ObjectArray_NumElements(L)               (Decryption::ObjectArray_NumElements = (L));
-#define DECRYPT_ObjectArray_MaxElements(L)               (Decryption::ObjectArray_MaxElements = (L));
-#define DECRYPT_ObjectArray_NumChunks(L)                 (Decryption::ObjectArray_NumChunks = (L));
-#define DECRYPT_ObjectArray_MaxChunks(L)                 (Decryption::ObjectArray_MaxChunks = (L));
-#define DECRYPT_GWorld(L)                                (Decryption::GWorld = (L));
-#define DECRYPT_UObject_Flags(L)                         (Decryption::UObject_Flags = (L));
-#define DECRYPT_UObject_Index(L)                         (Decryption::UObject_Index = (L));
-#define DECRYPT_FFieldClass_Id(L)                        (Decryption::FFieldClass_Id = (L));
-#define DECRYPT_FFieldClass_CastFlags(L)                 (Decryption::FFieldClass_CastFlags = (L));
-#define DECRYPT_FFieldClass_ClassFlags(L)                (Decryption::FFieldClass_ClassFlags = (L));
-#define DECRYPT_UEnum_UnderlyingType(L)                  (Decryption::UEnum_UnderlyingType = (L));
-#define DECRYPT_UStruct_Size(L)                          (Decryption::UStruct_Size = (L));
-#define DECRYPT_UStruct_MinAlignment(L)                  (Decryption::UStruct_MinAlignment = (L));
-#define DECRYPT_UClass_CastFlags(L)                      (Decryption::UClass_CastFlags = (L));
-#define DECRYPT_UFunction_FunctionFlags(L)               (Decryption::UFunction_FunctionFlags = (L));
-#define DECRYPT_Property_ArrayDim(L)                     (Decryption::Property_ArrayDim = (L));
-#define DECRYPT_Property_ElementSize(L)                  (Decryption::Property_ElementSize = (L));
-#define DECRYPT_Property_Offset_Internal(L)              (Decryption::Property_Offset_Internal = (L));
-#define DECRYPT_Property_PropertyFlags(L)                (Decryption::Property_PropertyFlags = (L));
-#define DECRYPT_FName_CompIdx(L)                         (Decryption::FName_CompIdx = (L));
-#define DECRYPT_FName_Number(L)                          (Decryption::FName_Number = (L));
+#define DECRYPTION_TO_STRING(...) "" #__VA_ARGS__
+#define DECRYPTION_HELPERS(...) __VA_ARGS__ const char* const Decryption::HelpersStr = DECRYPTION_TO_STRING(__VA_ARGS__);
+
+#define DECRYPT_MEMBER(Member, ...) (Decryption::Member = (__VA_ARGS__), Decryption::LambdaStrs[#Member] = #__VA_ARGS__);
+
+#define DECRYPT_FFieldClass_SuperClass(...)              DECRYPT_MEMBER(FFieldClass_SuperClass, __VA_ARGS__)
+#define DECRYPT_FField_Owner(...)                        DECRYPT_MEMBER(FField_Owner, __VA_ARGS__)
+#define DECRYPT_FField_Class(...)                        DECRYPT_MEMBER(FField_Class, __VA_ARGS__)
+#define DECRYPT_FField_Next(...)                         DECRYPT_MEMBER(FField_Next, __VA_ARGS__)
+#define DECRYPT_FField_EditorOnlyMetadata(...)           DECRYPT_MEMBER(FField_EditorOnlyMetadata, __VA_ARGS__)
+#define DECRYPT_UObject_Vft(...)                         DECRYPT_MEMBER(UObject_Vft, __VA_ARGS__)
+#define DECRYPT_UObject_Class(...)                       DECRYPT_MEMBER(UObject_Class, __VA_ARGS__)
+#define DECRYPT_UObject_Outer(...)                       DECRYPT_MEMBER(UObject_Outer, __VA_ARGS__)
+#define DECRYPT_UField_Next(...)                         DECRYPT_MEMBER(UField_Next, __VA_ARGS__)
+#define DECRYPT_UStruct_SuperStruct(...)                 DECRYPT_MEMBER(UStruct_SuperStruct, __VA_ARGS__)
+#define DECRYPT_UStruct_Children(...)                    DECRYPT_MEMBER(UStruct_Children, __VA_ARGS__)
+#define DECRYPT_UStruct_ChildProperties(...)             DECRYPT_MEMBER(UStruct_ChildProperties, __VA_ARGS__)
+#define DECRYPT_UClass_ClassDefaultObject(...)           DECRYPT_MEMBER(UClass_ClassDefaultObject, __VA_ARGS__)
+#define DECRYPT_UFunction_ExecFunction(...)              DECRYPT_MEMBER(UFunction_ExecFunction, __VA_ARGS__)
+#define DECRYPT_ByteProperty_Enum(...)                   DECRYPT_MEMBER(ByteProperty_Enum, __VA_ARGS__)
+#define DECRYPT_ObjectProperty_PropertyClass(...)        DECRYPT_MEMBER(ObjectProperty_PropertyClass, __VA_ARGS__)
+#define DECRYPT_ClassProperty_MetaClass(...)             DECRYPT_MEMBER(ClassProperty_MetaClass, __VA_ARGS__)
+#define DECRYPT_StructProperty_Struct(...)               DECRYPT_MEMBER(StructProperty_Struct, __VA_ARGS__)
+#define DECRYPT_ArrayProperty_Inner(...)                 DECRYPT_MEMBER(ArrayProperty_Inner, __VA_ARGS__)
+#define DECRYPT_DelegateProperty_SignatureFunction(...)  DECRYPT_MEMBER(DelegateProperty_SignatureFunction, __VA_ARGS__)
+#define DECRYPT_MapProperty_KeyProperty(...)             DECRYPT_MEMBER(MapProperty_KeyProperty, __VA_ARGS__)
+#define DECRYPT_MapProperty_ValueProperty(...)           DECRYPT_MEMBER(MapProperty_ValueProperty, __VA_ARGS__)
+#define DECRYPT_SetProperty_ElementProp(...)             DECRYPT_MEMBER(SetProperty_ElementProp, __VA_ARGS__)
+#define DECRYPT_EnumProperty_UnderlayingProperty(...)    DECRYPT_MEMBER(EnumProperty_UnderlayingProperty, __VA_ARGS__)
+#define DECRYPT_EnumProperty_Enum(...)                   DECRYPT_MEMBER(EnumProperty_Enum, __VA_ARGS__)
+#define DECRYPT_FieldPathProperty_FieldClass(...)        DECRYPT_MEMBER(FieldPathProperty_FieldClass, __VA_ARGS__)
+#define DECRYPT_OptionalProperty_ValueProperty(...)      DECRYPT_MEMBER(OptionalProperty_ValueProperty, __VA_ARGS__)
+#define DECRYPT_ObjectArray_ObjectsPtr(...)              DECRYPT_MEMBER(ObjectArray_ObjectsPtr, __VA_ARGS__)
+#define DECRYPT_ObjectArray_ChunkPtr(...)                DECRYPT_MEMBER(ObjectArray_ChunkPtr, __VA_ARGS__)
+#define DECRYPT_ObjectArray_FUObjectItem_Object(...)     DECRYPT_MEMBER(ObjectArray_FUObjectItem_Object, __VA_ARGS__)
+#define DECRYPT_ObjectArray_NumElements(...)             DECRYPT_MEMBER(ObjectArray_NumElements, __VA_ARGS__)
+#define DECRYPT_ObjectArray_MaxElements(...)             DECRYPT_MEMBER(ObjectArray_MaxElements, __VA_ARGS__)
+#define DECRYPT_ObjectArray_NumChunks(...)               DECRYPT_MEMBER(ObjectArray_NumChunks, __VA_ARGS__)
+#define DECRYPT_ObjectArray_MaxChunks(...)               DECRYPT_MEMBER(ObjectArray_MaxChunks, __VA_ARGS__)
+#define DECRYPT_GWorld(...)                              DECRYPT_MEMBER(GWorld, __VA_ARGS__)
+#define DECRYPT_UObject_Flags(...)                       DECRYPT_MEMBER(UObject_Flags, __VA_ARGS__)
+#define DECRYPT_UObject_Index(...)                       DECRYPT_MEMBER(UObject_Index, __VA_ARGS__)
+#define DECRYPT_FFieldClass_Id(...)                      DECRYPT_MEMBER(FFieldClass_Id, __VA_ARGS__)
+#define DECRYPT_FFieldClass_CastFlags(...)               DECRYPT_MEMBER(FFieldClass_CastFlags, __VA_ARGS__)
+#define DECRYPT_FFieldClass_ClassFlags(...)              DECRYPT_MEMBER(FFieldClass_ClassFlags, __VA_ARGS__)
+#define DECRYPT_UEnum_UnderlyingType(...)                DECRYPT_MEMBER(UEnum_UnderlyingType, __VA_ARGS__)
+#define DECRYPT_UStruct_Size(...)                        DECRYPT_MEMBER(UStruct_Size, __VA_ARGS__)
+#define DECRYPT_UStruct_MinAlignment(...)                DECRYPT_MEMBER(UStruct_MinAlignment, __VA_ARGS__)
+#define DECRYPT_UClass_CastFlags(...)                    DECRYPT_MEMBER(UClass_CastFlags, __VA_ARGS__)
+#define DECRYPT_UFunction_FunctionFlags(...)             DECRYPT_MEMBER(UFunction_FunctionFlags, __VA_ARGS__)
+#define DECRYPT_Property_ArrayDim(...)                   DECRYPT_MEMBER(Property_ArrayDim, __VA_ARGS__)
+#define DECRYPT_Property_ElementSize(...)                DECRYPT_MEMBER(Property_ElementSize, __VA_ARGS__)
+#define DECRYPT_Property_Offset_Internal(...)            DECRYPT_MEMBER(Property_Offset_Internal, __VA_ARGS__)
+#define DECRYPT_Property_PropertyFlags(...)              DECRYPT_MEMBER(Property_PropertyFlags, __VA_ARGS__)
+#define DECRYPT_FName_CompIdx(...)                       DECRYPT_MEMBER(FName_CompIdx, __VA_ARGS__)
+#define DECRYPT_FName_Number(...)                        DECRYPT_MEMBER(FName_Number, __VA_ARGS__)

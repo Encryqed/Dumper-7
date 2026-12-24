@@ -114,7 +114,7 @@ bool IsAddressValidGObjects(const uintptr_t Address, const FFixedUObjectArrayLay
 		return false;
 
 	const uintptr_t FifthObject = reinterpret_cast<uintptr_t>(Decryption::ObjectArray_FUObjectItem_Object(&ObjectsButDecrypted[0x5].Object));
-	const int32 IndexOfFithobject = *reinterpret_cast<int32_t*>(FifthObject + sizeof(void*) + sizeof(int32)); // FifthObject -> InternalIndex
+	const int32 IndexOfFithobject = Decryption::UObject_Index(reinterpret_cast<const void*>(FifthObject + sizeof(void*) + sizeof(int32))); // FifthObject -> InternalIndex
 
 	if (IndexOfFithobject != 0x5)
 		return false;
@@ -208,13 +208,6 @@ void ObjectArray::InitializeFUObjectItem(uint8_t* FirstItemPtr)
 
 	std::cerr << "Off::InSDK::ObjArray::FUObjectItemSize: " << Off::InSDK::ObjArray::FUObjectItemSize << "\n" << std::endl;
 }
-
-void ObjectArray::InitDecryption(uint8_t* (*DecryptionFunction)(void* ObjPtr), const char* DecryptionLambdaAsStr)
-{
-	DecryptPtr = DecryptionFunction;
-	DecryptionLambdaStr = DecryptionLambdaAsStr;
-}
-
 
 /* We don't speak about this function... */
 void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)

@@ -27,10 +27,12 @@ USDT (Tron (TRC20)): `TWHDoUr2H52Gb2WYdZe7z1Ct316gMg64ps`
   ```cpp
   ObjectArray::Init(/*GObjectsOffset*/, /*ChunkSize*/, /*bIsChunked*/);
   ```
-  ```cpp
-  /* Make sure only to use types which exist in the sdk (eg. uint8, uint64) */
-  InitObjectArrayDecryption([](void* ObjPtr) -> uint8* { return reinterpret_cast<uint8*>(uint64(ObjPtr) ^ 0x8375); });
-  ```
+- Encrypted members (GObjects, UObject::Index, UStruct::Size, ...)
+  - Decryption is set up in **Decryption::Init()** inside of **Decryption.cpp**, see `Decryption.h` for all members and more examples
+    ```cpp
+    /* Make sure only to use types which exist in the SDK (eg. uint8_t, uint64_t) */
+    DECRYPT_ObjectArray_ObjectsPtr([](const void* MemberAddress) -> uint8_t* { return reinterpret_cast<uint8_t*>(*reinterpret_cast<const uint64_t*>(MemberAddress) ^ 0x8375); })
+    ```
 - FName::AppendString
   - Forcing GNames:
     ```cpp

@@ -132,6 +132,8 @@ private: /* utility functions */
     static std::string GetMemberTypeString(UEProperty Member, int32 PackageIndex = -1, bool bAllowForConstPtrMembers = false);
     static std::string GetMemberTypeStringWithoutConst(UEProperty Member, int32 PackageIndex = -1, bool* bOutIsUnknownProperty = nullptr);
 
+    static std::string GetEncryptedMemberType(const std::string& Type, const std::string& DecryptorName);
+
     static std::string GetFunctionSignature(StructWrapper Func);
 
     static std::string GetStructPrefixedName(const StructWrapper& Struct);

@@ -26,6 +26,9 @@ inline void InitSettings()
 
 void Generator::InitEngineCore()
 {
+	/* Member decryption [Edit Unreal/Decryption.cpp] */
+	Decryption::Init();
+
 	/* manual override */
 	//ObjectArray::Init(/*GObjects*/, /*Layout = Default*/); // FFixedUObjectArray (UEVersion < UE4.21)
 	//ObjectArray::Init(/*GObjects*/, /*ChunkSize*/, /*Layout = Default*/); // FChunkedFixedUObjectArray (UEVersion >= UE4.21)
@@ -36,15 +39,6 @@ void Generator::InitEngineCore()
 	//FName::Init(/*GNames, FName::EOffsetOverrideType::GNames, true/false*/);
  
 	//Off::InSDK::ProcessEvent::InitPE(/*PEIndex*/);
-
-	/* Back4Blood (requires manual GNames override) */
-	//InitObjectArrayDecryption([](void* ObjPtr) -> uint8* { return reinterpret_cast<uint8*>(uint64(ObjPtr) ^ 0x8375); });
-
-	/* Multiversus [Unsupported, weird GObjects-struct] */
-	//InitObjectArrayDecryption([](void* ObjPtr) -> uint8* { return reinterpret_cast<uint8*>(uint64(ObjPtr) ^ 0x1B5DEAFD6B4068C); });
-
-	/* Member decryption [Edit Unreal/Decryption.cpp] */
-	Decryption::Init();
 
 	ObjectArray::Init();
 

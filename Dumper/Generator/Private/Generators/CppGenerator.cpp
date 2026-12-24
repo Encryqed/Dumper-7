@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <unordered_set>
 
+#include "Unreal/Decryption.h"
 #include "Unreal/ObjectArray.h"
 #include "Generators/CppGenerator.h"
 #include "Wrappers/MemberWrappers.h"
@@ -301,7 +302,12 @@ std::string CppGenerator::GenerateMembers(const StructWrapper& Struct, const Mem
 		}
 		else [[likely]]
 		{
-			OutMembers += MakeMemberString(GetMemberTypeString(Member, PackageIndex, bAllowForConstPtrMembers), MemberName, std::move(Comment));
+			std::string MemberType = GetMemberTypeString(Member, PackageIndex, bAllowForConstPtrMembers);
+
+			if (Struct.IsUnrealStruct())
+				MemberType = GetEncryptedMemberType(MemberType, GetStructPrefixedName(Struct) + "_" + Member.GetName());
+
+			OutMembers += MakeMemberString(MemberType, MemberName, std::move(Comment));
 		}
 	}
 
@@ -545,7 +551,8 @@ std::string CppGenerator::GenerateSingleFunction(const FunctionWrapper& Func, co
 
 	UEFunction UnrealFunc = Func.GetUnrealFunction();
 
-	const bool bIsNativeFunc = Func.HasFunctionFlag(EFunctionFlags::Native);
+	// We can't properly set the native flag if FunctionFlags is encrypted
+	const bool bIsNativeFunc = Func.HasFunctionFlag(EFunctionFlags::Native) && !Decryption::LambdaStrs.contains("UFunction_FunctionFlags");
 
 	static auto PrefixQuotsWithBackslash = [](std::string&& Str) -> std::string
 	{
@@ -1446,6 +1453,16 @@ std::string CppGenerator::GetMemberTypeStringWithoutConst(UEProperty Member, int
 		/* When changing this also change 'GetUnknownProperties()' */
 		return (Class ? Class.GetCppName() : FieldClass.GetCppName()) + "_";
 	}
+}
+
+std::string CppGenerator::GetEncryptedMemberType(const std::string& Type, const std::string& DecryptorName)
+{
+	if (!Decryption::LambdaStrs.contains(DecryptorName))
+		return Type;
+
+	const std::string EnumPrefix = "enum class ";
+
+	return std::format("TEncryptedMember<{}, Decryption::{}>", Type.starts_with(EnumPrefix) ? Type.substr(EnumPrefix.length()) : Type, DecryptorName);
 }
 
 std::string CppGenerator::GetFunctionSignature(StructWrapper Func)
@@ -2917,10 +2934,10 @@ R"({
 
 	PredefinedElements& UWorldPredefs = PredefinedMembers[ObjectArray::FindClassFast("World").GetIndex()];
 
-	constexpr const char* GetWorldThroughGWorldCode = R"(
+	const std::string GetWorldThroughGWorldCode = std::format(R"(
 	if constexpr (Offsets::GWorld != 0)
-		return *reinterpret_cast<UWorld**>(InSDKUtils::GetImageBase() + Offsets::GWorld);
-)";
+		return *reinterpret_cast<{}*>(InSDKUtils::GetImageBase() + Offsets::GWorld);
+)", GetEncryptedMemberType("UWorld*", "GWorld"));
 
 	UWorldPredefs.Functions =
 	{
@@ -3911,6 +3928,34 @@ namespace Offsets
 	Off::InSDK::ProcessEvent::PEIndex,
 	max(Off::InSDK::Find::FindFunctionCheckedOffset, 0x0));
 
+	if (!Decryption::LambdaStrs.empty())
+	{
+		BasicHpp << std::format("\nnamespace Decryption\n{{\n\t{}\n\n", Decryption::HelpersStr);
+
+		for (const auto& [Name, LambdaStr] : Decryption::LambdaStrs)
+			BasicHpp << std::format("\tinline constexpr auto {} = {};\n", Name, LambdaStr);
+
+		BasicHpp << R"(}
+
+template<typename MemberType, auto DecryptFunction>
+class TEncryptedMember final
+{
+private:
+	MemberType Data;
+
+public:
+	TEncryptedMember() = default;
+	TEncryptedMember(const TEncryptedMember&) = delete;
+	TEncryptedMember& operator=(const TEncryptedMember&) = delete;
+
+public:
+	inline MemberType Get() const { return (MemberType)DecryptFunction(this); }
+
+	inline operator MemberType() const { return Get(); }
+	inline MemberType operator->() const requires std::is_pointer_v<MemberType> { return Get(); }
+};
+)";
+	}
 
 	BasicHpp << R"(
 // Forward declarations because in-line forward declarations make the compiler think 'GetStaticClass()' is a class template
@@ -4258,19 +4303,13 @@ UFunction* GetStaticFunction(UClass* SearchClass, const char* OuterClassName, co
 	{
 		PredefinedMember {
 			.Comment = "NOT AUTO-GENERATED PROPERTY",
-			.Type = "class UObject*", .Name = "Object", .Offset = Off::InSDK::ObjArray::FUObjectItemInitialOffset, .Size = sizeof(void*), .ArrayDim = 0x1, .Alignment = alignof(void*),
+			.Type = GetEncryptedMemberType("class UObject*", "ObjectArray_FUObjectItem_Object"), .Name = "Object", .Offset = Off::InSDK::ObjArray::FUObjectItemInitialOffset, .Size = sizeof(void*), .ArrayDim = 0x1, .Alignment = alignof(void*),
 			.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 		},
 	};
 
 	GenerateStruct(&FUObjectItem, BasicHpp, BasicCpp, BasicHpp, AssertionsFile);
 
-	constexpr const char* DefaultDecryption = R"([](void* ObjPtr) -> uint8*
-	{
-		return reinterpret_cast<uint8*>(ObjPtr);
-	})";
-
-	std::string DecryptionStrToUse = ObjectArray::DecryptionLambdaStr.empty() ? DefaultDecryption : std::move(ObjectArray::DecryptionLambdaStr);
 //#error Fix this and fix alignof(UObject) == 0x1
 	if (Off::InSDK::ObjArray::ChunkSize <= 0)
 	{
@@ -4286,27 +4325,19 @@ UFunction* GetStaticFunction(UClass* SearchClass, const char* OuterClassName, co
 
 		TUObjectArray.Properties =
 		{
-			/* Static members of TUObjectArray */
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = ("static constexpr auto DecryptPtr = " + DecryptionStrToUse), .Offset = 0x0, .Size = 0x0, .ArrayDim = 0x1, .Alignment = alignof(void*),
-				.bIsStatic = true, .bIsZeroSizeMember = true, .bIsBitField = false, .BitIndex = 0xFF
-			},
-
-			/* Non-static members of TUObjectArray */
-			PredefinedMember {
-				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = "struct FUObjectItem*", .Name = "Objects", .Offset = ObjectsArrayLayout.ObjectsOffset, .Size = sizeof(void*), .ArrayDim = 0x1, .Alignment = alignof(void*),
+				.Type = GetEncryptedMemberType("struct FUObjectItem*", "ObjectArray_ObjectsPtr"), .Name = "Objects", .Offset = ObjectsArrayLayout.ObjectsOffset, .Size = sizeof(void*), .ArrayDim = 0x1, .Alignment = alignof(void*),
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = "int32", .Name = "MaxElements", .Offset = ObjectsArrayLayout.MaxObjectsOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
+				.Type = GetEncryptedMemberType("int32", "ObjectArray_MaxElements"), .Name = "MaxElements", .Offset = ObjectsArrayLayout.MaxObjectsOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = "int32", .Name = "NumElements", .Offset = ObjectsArrayLayout.NumObjectsOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
+				.Type = GetEncryptedMemberType("int32", "ObjectArray_NumElements"), .Name = "NumElements", .Offset = ObjectsArrayLayout.NumObjectsOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 		};
@@ -4325,7 +4356,7 @@ R"({
 				.CustomComment = "",
 				.ReturnType = "FUObjectItem*", .NameWithParams = "GetDecrytedObjPtr()", .Body =
 R"({
-	return reinterpret_cast<FUObjectItem*>(DecryptPtr(Objects));
+	return Objects;
 }
 )",				.bIsStatic = false, .bIsConst = true, .bIsBodyInline = true
 			},
@@ -4350,6 +4381,7 @@ R"({
 
 #undef max
 		const auto& ObjectsArrayLayout = Off::FUObjectArray::ChunkedFixedLayout;
+		const std::string ChunkPtrType = GetEncryptedMemberType("struct FUObjectItem*", "ObjectArray_ChunkPtr");
 		const int32 ObjectArraySize = std::max({
 			ObjectsArrayLayout.ObjectsOffset + sizeof(void*),
 			ObjectsArrayLayout.MaxElementsOffset + sizeof(void*),
@@ -4369,11 +4401,6 @@ R"({
 			/* Static members of TUObjectArray */
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = ("static constexpr auto DecryptPtr = " + DecryptionStrToUse), .Offset = 0x0, .Size = 0x0, .ArrayDim = 0x1, .Alignment = alignof(void*),
-				.bIsStatic = true, .bIsZeroSizeMember = true, .bIsBitField = false, .BitIndex = 0xFF
-			},
-			PredefinedMember {
-				.Comment = "NOT AUTO-GENERATED PROPERTY",
 				.Type = "constexpr int32", .Name = "ElementsPerChunk", .Offset = 0x0, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
 				.bIsStatic = true, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF, .DefaultValue = std::format("0x{:X}", Off::InSDK::ObjArray::ChunkSize)
 			},
@@ -4381,27 +4408,27 @@ R"({
 			/* Non-static members of TUObjectArray */
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = "struct FUObjectItem**", .Name = "Objects", .Offset = ObjectsArrayLayout.ObjectsOffset, .Size = sizeof(void*), .ArrayDim = 0x1, .Alignment = alignof(void*),
+				.Type = GetEncryptedMemberType(ChunkPtrType + "*", "ObjectArray_ObjectsPtr"), .Name = "Objects", .Offset = ObjectsArrayLayout.ObjectsOffset, .Size = sizeof(void*), .ArrayDim = 0x1, .Alignment = alignof(void*),
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = "int32", .Name = "MaxElements", .Offset = ObjectsArrayLayout.MaxElementsOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
+				.Type = GetEncryptedMemberType("int32", "ObjectArray_MaxElements"), .Name = "MaxElements", .Offset = ObjectsArrayLayout.MaxElementsOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = "int32", .Name = "NumElements", .Offset = ObjectsArrayLayout.NumElementsOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
+				.Type = GetEncryptedMemberType("int32", "ObjectArray_NumElements"), .Name = "NumElements", .Offset = ObjectsArrayLayout.NumElementsOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = "int32", .Name = "MaxChunks", .Offset = ObjectsArrayLayout.MaxChunksOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
+				.Type = GetEncryptedMemberType("int32", "ObjectArray_MaxChunks"), .Name = "MaxChunks", .Offset = ObjectsArrayLayout.MaxChunksOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 			PredefinedMember {
 				.Comment = "NOT AUTO-GENERATED PROPERTY",
-				.Type = "int32", .Name = "NumChunks", .Offset = ObjectsArrayLayout.NumChunksOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
+				.Type = GetEncryptedMemberType("int32", "ObjectArray_NumChunks"), .Name = "NumChunks", .Offset = ObjectsArrayLayout.NumChunksOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 		};
@@ -4418,9 +4445,9 @@ R"({
 			},
 			PredefinedFunction {
 				.CustomComment = "",
-				.ReturnType = "FUObjectItem**", .NameWithParams = "GetDecrytedObjPtr()", .Body =
+				.ReturnType = ChunkPtrType + "*", .NameWithParams = "GetDecrytedObjPtr()", .Body =
 R"({
-	return reinterpret_cast<FUObjectItem**>(DecryptPtr(Objects));
+	return Objects;
 }
 )",				.bIsStatic = false, .bIsConst = true, .bIsBodyInline = true
 			},
