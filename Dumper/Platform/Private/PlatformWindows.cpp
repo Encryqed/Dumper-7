@@ -513,6 +513,14 @@ bool PlatformWindows::IsAddressInWritableSection(const void* Address)
 {
 	return IsAddressInWritableSection(reinterpret_cast<uintptr_t>(Address));
 }
+bool PlatformWindows::IsAddressInExecutableSection(const uintptr_t Address)
+{
+	return IsInAnySection(Address, IMAGE_SCN_MEM_EXECUTE);
+}
+bool PlatformWindows::IsAddressInExecutableSection(const void* Address)
+{
+	return IsAddressInExecutableSection(reinterpret_cast<uintptr_t>(Address));
+}
 bool PlatformWindows::IsBadReadPtr(const uintptr_t Address)
 {
 	return IsBadReadPtr(reinterpret_cast<const void*>(Address));

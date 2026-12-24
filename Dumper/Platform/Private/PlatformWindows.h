@@ -134,6 +134,8 @@ namespace PlatformWindows
 	bool IsAddressInProcessRange(const void* Address);
 	bool IsAddressInWritableSection(const uintptr_t Address);
 	bool IsAddressInWritableSection(const void* Address);
+	bool IsAddressInExecutableSection(const uintptr_t Address);
+	bool IsAddressInExecutableSection(const void* Address);
 	bool IsBadReadPtr(const uintptr_t Address);
 	bool IsBadReadPtr(const void* Address);
 

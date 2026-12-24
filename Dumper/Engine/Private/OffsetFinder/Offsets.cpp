@@ -26,6 +26,12 @@ void Off::InSDK::ProcessEvent::InitPE_Windows()
 		return Platform::FindPatternInRange({ 0xF7, -0x1, Off::UFunction::FunctionFlags, 0x0, 0x0, 0x0, 0x0, 0x04, 0x0, 0x0 }, FuncAddress, 0x400)
 			&& Platform::FindPatternInRange({ 0xF7, -0x1, Off::UFunction::FunctionFlags, 0x0, 0x0, 0x0, 0x0, 0x0, 0x40, 0x0 }, FuncAddress, 0xF00);
 	};
+
+	auto IsProcessEventWithByteChecks = [](const uint8_t* FuncAddress, [[maybe_unused]] int32_t Index) -> bool
+	{
+		return Platform::FindPatternInRange({ 0xF6, -0x1, Off::UFunction::FunctionFlags + 0x1, 0x0, 0x0, 0x0, 0x04 }, FuncAddress, 0x400)
+			&& Platform::FindPatternInRange({ 0xF6, -0x1, Off::UFunction::FunctionFlags + 0x2, 0x0, 0x0, 0x0, 0x40 }, FuncAddress, 0xF00);
+	};
 #elif defined(_WIN32)
 	/* Primary, and more reliable, check for ProcessEvent */
 	auto IsProcessEvent = [](const uint8_t* FuncAddress, [[maybe_unused]] int32_t Index) -> bool
@@ -58,6 +64,16 @@ void Off::InSDK::ProcessEvent::InitPE_Windows()
 		ProcessEventAddr = FuncPtr2;
 		ProcessEventIdx = FuncIdx2;
 	}
+
+#if defined(_WIN64)
+	if (!ProcessEventAddr)
+	{
+		const auto [ByteCheckFuncPtr, ByteCheckFuncIdx] = Platform::IterateVTableFunctions(Vft, IsProcessEventWithByteChecks);
+
+		ProcessEventAddr = ByteCheckFuncPtr;
+		ProcessEventIdx = ByteCheckFuncIdx;
+	}
+#endif
 
 	if (ProcessEventAddr)
 	{
@@ -327,6 +343,11 @@ void Off::Init()
 	};
 
 	Off::UObject::Flags = OffsetFinder::FindUObjectFlagsOffset();
+
+	// Fallback for games where most objects aren't flagged as Standalone, meaning (Public | Transient) is more common than (Public | Standalone | Transient)
+	if (Off::UObject::Flags == OffsetFinder::OffsetNotFound)
+		Off::UObject::Flags = OffsetFinder::FindUObjectFlagsOffset(0x41);
+
 	OverwriteIfInvalidOffset(Off::UObject::Flags, sizeof(void*)); // Default to right after VTable
 	std::cerr << std::format("Off::UObject::Flags: 0x{:X}\n", Off::UObject::Flags);
 
@@ -410,8 +431,12 @@ void Off::Init()
 		if (Off::FField::EditorOnlyMetadata != OffsetFinder::OffsetNotFound)
 			std::cerr << std::format("Off::FField::EditorOnlyMetadata: 0x{:X}\n", Off::FField::EditorOnlyMetadata);
 
+		OffsetFinder::FixupFFieldOwnerOffset();
+		std::cerr << std::format("Off::FField::Owner: 0x{:X}\n", Off::FField::Owner);
+
 		Off::FFieldClass::CastFlags = OffsetFinder::FindFieldClassCastFlagsOffset();
 		OffsetFinder::FixupFieldClassOffsets();
+		Off::FFieldClass::Name = OffsetFinder::FindFieldClassNameOffset();
 
 		std::cerr << std::format("Off::FFieldClass::CastFlags: 0x{:X}\n\n", Off::FFieldClass::CastFlags);
 	}

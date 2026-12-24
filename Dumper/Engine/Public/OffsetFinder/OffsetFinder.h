@@ -95,7 +95,7 @@ namespace OffsetFinder
 	}
 
 	/* UObject */
-	int32_t FindUObjectFlagsOffset();
+	int32_t FindUObjectFlagsOffset(const int32_t EnumFlagValueToSearch = 0x43);
 	int32_t FindUObjectIndexOffset();
 	int32_t FindUObjectClassOffset();
 	int32_t FindUObjectNameOffset();
@@ -114,10 +114,12 @@ namespace OffsetFinder
 	int32_t NewFindFFieldNameOffset();
 	int32_t FindFFieldClassOffset();
 	int32_t FindFFieldEditorOnlyMetaDataOffset();
+	void FixupFFieldOwnerOffset();
 
 	/* FFieldClass */
 	int32_t FindFieldClassCastFlagsOffset();
 	void FixupFieldClassOffsets();
+	int32_t FindFieldClassNameOffset();
 
 	/* UEnum */
 	int32_t FindEnumNamesOffset();
