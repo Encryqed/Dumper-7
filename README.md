@@ -71,7 +71,7 @@ USDT (Tron (TRC20)): `TWHDoUr2H52Gb2WYdZe7z1Ct316gMg64ps`
 
 ## Config File
 You can optionally dynamically change settings through a `Dumper-7.ini` file, instead of modifying `Settings.h`.
-- **Per-game**: Create `Dumper-7.ini` in the same directory as the game's exe file.
+- **Per-game**: Create `Dumper-7.ini` in the game's working directory or alongside `Dumper-7.dll`.
 - **Global**: Create `Dumper-7.ini` under `C:\Dumper-7`.
 - Profiles do not merge. In other words your global profile does not change the default settings.
   
@@ -89,6 +89,12 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
   - Generate output at the specified path instead of `C:/Dumper-7`.
   - Paths are relative to game executable unless you use an absolute path including drive letter.
   - Use `..` to access parent directories. Do not include quotes.
+- **LogFilePath:**
+  - Write the dumper's output to this file instead of the console.
+- **ShouldAutoUnload:**
+  - If non-zero the dumper unloads itself after generation, instead of waiting for F6.
+- **ExecuteSDKTestScript:**
+  - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation.
 
 
 ### Example:

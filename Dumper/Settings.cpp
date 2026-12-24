@@ -7,6 +7,8 @@
 #include "Unreal/UnrealObjects.h"
 #include "Unreal/ObjectArray.h"
 
+namespace fs = std::filesystem;
+
 void Settings::InitWeakObjectPtrSettings()
 {
 	const UEStruct LoadAsset = ObjectArray::FindObjectFast<UEFunction>("LoadAsset", EClassCastFlags::Function);
@@ -106,28 +108,39 @@ void Settings::InitArrayDimSizeSettings()
 	std::cerr << std::format("\nDumper-7: bUseUint8ArrayDim = {}\n", Settings::Internal::bUseUint8ArrayDim) << std::endl;
 }
 
-void Settings::Config::Load()
+namespace
 {
-	namespace fs = std::filesystem;
-
-	// Try local Dumper-7.ini
-	const std::string LocalPath = (fs::current_path() / "Dumper-7.ini").string();
-	const char* ConfigPath = nullptr;
-
-	if (fs::exists(LocalPath)) 
+	std::string ResolveConfigPath(void* Module)
 	{
-		ConfigPath = LocalPath.c_str();
+		const fs::path LocalPath = fs::current_path() / "Dumper-7.ini";
+		if (fs::exists(LocalPath))
+			return LocalPath.string();
+
+		if (Module)
+		{
+			char ModulePathBuf[MAX_PATH] = {};
+			if (GetModuleFileNameA(static_cast<HMODULE>(Module), ModulePathBuf, MAX_PATH) > 0)
+			{
+				const fs::path DllDirPath = fs::path(ModulePathBuf).parent_path() / "Dumper-7.ini";
+				if (fs::exists(DllDirPath))
+					return DllDirPath.string();
+			}
+		}
+
+		if (fs::exists(Settings::GlobalConfigPath))
+			return Settings::GlobalConfigPath;
+
+		return {};
 	}
-	else if (fs::exists(GlobalConfigPath)) // Try global path
-	{
-		ConfigPath = GlobalConfigPath;
-	}
+}
 
-	// If no config found, use defaults
-	if (!ConfigPath) 
-	{
+void Settings::Config::Load(void* Module)
+{
+	const std::string ConfigPathStr = ResolveConfigPath(Module);
+	if (ConfigPathStr.empty())
 		return;
-	}
+
+	const char* ConfigPath = ConfigPathStr.c_str();
 
 	char SDKNamespace[256] = {};
 	GetPrivateProfileStringA("Settings", "SDKNamespaceName", "SDK", SDKNamespace, sizeof(SDKNamespace), ConfigPath);
@@ -200,6 +213,25 @@ void Settings::Config::Load()
 		if (GetKeyNameTextA(lParamValue, KeyName, sizeof(KeyName)) != 0) 
 		{
 			std::cerr << "Press " << KeyName << " to begin dump." << "\n";
+		}
+	}
+
+	bShouldAutoUnload = GetPrivateProfileIntA("Settings", "ShouldAutoUnload", bShouldAutoUnload, ConfigPath) != 0;
+	Settings::Debug::bExecuteSDKTestScript = GetPrivateProfileIntA("Settings", "ExecuteSDKTestScript", Settings::Debug::bExecuteSDKTestScript, ConfigPath) != 0;
+
+	char LogFilePath[256] = {};
+	GetPrivateProfileStringA("Settings", "LogFilePath", "", LogFilePath, sizeof(LogFilePath), ConfigPath);
+
+	if (LogFilePath[0] != '\0')
+	{
+		std::cerr << "Log File Path: " << LogFilePath << "\n";
+
+		FILE* LogFile = nullptr;
+		if (freopen_s(&LogFile, LogFilePath, "w", stderr) != 0)
+		{
+			freopen_s(&LogFile, "CONOUT$", "w", stderr);
+			std::cerr.clear();
+			std::cerr << "Failed to open log file, logging to console instead.\n";
 		}
 	}
 }
