@@ -73,6 +73,14 @@ constexpr inline std::array FChunkedFixedUObjectArrayLayouts =
 		.NumElementsOffset = 0x24,
 		.MaxChunksOffset = 0x04,
 		.NumChunksOffset = 0x08,
+	},
+	FChunkedFixedUObjectArrayLayout // Fortnite 44.10
+	{
+		.ObjectsOffset = 0x00,
+		.MaxElementsOffset = 0x0C,
+		.NumElementsOffset = 0x14,
+		.MaxChunksOffset = 0x10,
+		.NumChunksOffset = 0x08,
 	}
 };
 
