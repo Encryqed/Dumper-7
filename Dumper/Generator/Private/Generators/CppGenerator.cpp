@@ -927,8 +927,8 @@ void CppGenerator::GenerateStruct(const StructWrapper& Struct, StreamType& Struc
 
 		bIsReusingTrailingPaddingFromSuper = Super.HasReusedTrailingPadding();
 
-		/* Empty supers don't add any padding, so the trailing padding of the first super with members can still be reused */
-		if (!bIsReusingTrailingPaddingFromSuper && Super.IsUnrealStruct())
+		/* On 32bit empty supers are packed too, so the trailing padding of the first super with members can still be reused */
+		if (Platform::Is32Bit() && !bIsReusingTrailingPaddingFromSuper && Super.IsUnrealStruct())
 		{
 			UEStruct NonEmptySuper = Super.GetUnrealStruct();
 
@@ -937,7 +937,7 @@ void CppGenerator::GenerateStruct(const StructWrapper& Struct, StreamType& Struc
 
 			if (StructWrapper(NonEmptySuper).HasReusedTrailingPadding())
 			{
-				UnalignedSuperSize = StructWrapper(NonEmptySuper).GetUnalignedSize();
+				UnalignedSuperSize = Align(StructWrapper(NonEmptySuper).GetUnalignedSize(), static_cast<int32>(sizeof(void*)));
 				bIsReusingTrailingPaddingFromSuper = true;
 			}
 		}
