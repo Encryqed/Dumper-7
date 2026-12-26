@@ -89,7 +89,14 @@ void StructManager::InitAlignmentsAndNames()
 			NewOrExistingInfo.Alignment = sizeof(void*);
 			NewOrExistingInfo.bHasReusedTrailingPadding = false;
 			NewOrExistingInfo.bIsFinal = false;
-			NewOrExistingInfo.Size = sizeof(void*);
+
+			// Interfaces normally only contain a vtable, but some of them (e.g. verse interfaces??) also have members
+			bool bHasMembers = false;
+
+			for (UEStruct S = ObjAsStruct; S && S.HasType(InterfaceClass) && !bHasMembers; S = S.GetSuper())
+				bHasMembers = S.HasMembers();
+
+			NewOrExistingInfo.Size = bHasMembers ? ObjAsStruct.GetStructSize() : sizeof(void*);
 
 			continue;
 		}
@@ -117,8 +124,11 @@ void StructManager::InitAlignmentsAndNames()
 		}
 		else
 		{
+			const bool bIsPacked = ObjAsStruct.IsA(EClassCastFlags::ScriptStruct) && MinAlignment > 0x0 && MinAlignment < HighestMemberAlignment;
+
 			NewOrExistingInfo.bUseExplicitAlignment = MinAlignment > HighestMemberAlignment;
-			NewOrExistingInfo.Alignment = max(MinAlignment, HighestMemberAlignment);
+			NewOrExistingInfo.bHasReusedTrailingPadding = bIsPacked;
+			NewOrExistingInfo.Alignment = bIsPacked ? MinAlignment : max(MinAlignment, HighestMemberAlignment);
 		}
 	}
 
@@ -178,7 +188,7 @@ void StructManager::InitSizesAndIsFinal()
 
 		UEStruct Super = ObjAsStruct.GetSuper();
 
-		if (Info.Size == 0x0 && Super != nullptr)
+		if (ObjAsStruct.GetStructSize() == 0x0 && Super != nullptr)
 			Info.Size = Super.GetStructSize();
 
 		int32 LastMemberEnd = 0x0;

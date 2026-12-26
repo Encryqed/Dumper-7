@@ -108,6 +108,23 @@ void Settings::InitArrayDimSizeSettings()
 	std::cerr << std::format("\nDumper-7: bUseUint8ArrayDim = {}\n", Settings::Internal::bUseUint8ArrayDim) << std::endl;
 }
 
+void Settings::InitCompactSetSettings()
+{
+	const UEStruct LevelCollection = ObjectArray::FindStructFast("LevelCollection");
+
+	if (!LevelCollection)
+		return;
+
+	const UEProperty Levels = LevelCollection.FindMember("Levels", EClassCastFlags::SetProperty);
+
+	if (!Levels)
+		return;
+
+	Settings::Internal::bUseCompactSet = Levels.GetSize() == sizeof(TArray<int32>);
+
+	std::cerr << std::format("\nDumper-7: bUseCompactSet = {}\n", Settings::Internal::bUseCompactSet) << std::endl;
+}
+
 namespace
 {
 	std::string ResolveConfigPath(void* Module)

@@ -116,7 +116,7 @@ private:
 
     static InterfaceMILayout ComputeInterfaceMI(const StructWrapper& Struct, int32 UnalignedSuperSize);
     static void EnsureInterfaceVftMember(UEClass InterfaceClass);
-    static std::string GetInterfaceInheritanceString(const InterfaceMILayout& Layout);
+    static std::string GetInterfaceInheritanceString(const InterfaceMILayout& Layout, int32 PackageIndex);
     static void EmitInterfaceMIStaticAsserts(const StructWrapper& Struct, const InterfaceMILayout& Layout, const std::string& UniqueName, StreamType& AssertionFile, const char* NewLineString);
 
     // return: In-header function declarations and inline functions

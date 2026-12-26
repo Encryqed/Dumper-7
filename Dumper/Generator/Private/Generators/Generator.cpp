@@ -21,6 +21,7 @@ inline void InitSettings()
 
 	Settings::InitObjectPtrPropertySettings();
 	Settings::InitArrayDimSizeSettings();
+	Settings::InitCompactSetSettings();
 }
 
 

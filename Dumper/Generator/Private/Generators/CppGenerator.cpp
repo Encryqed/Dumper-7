@@ -141,7 +141,7 @@ CppGenerator::InterfaceMILayout CppGenerator::ComputeInterfaceMI(const StructWra
 	return Layout;
 }
 
-std::string CppGenerator::GetInterfaceInheritanceString(const InterfaceMILayout& Layout)
+std::string CppGenerator::GetInterfaceInheritanceString(const InterfaceMILayout& Layout, int32 PackageIndex)
 {
 	std::string Out;
 
@@ -153,8 +153,10 @@ std::string CppGenerator::GetInterfaceInheritanceString(const InterfaceMILayout&
 		if (E.PaddingBefore > 0)
 			Out += std::format(", public MIPad::Pad<0x{:X}, 0x{:X}>", E.PaddingBefore, E.PaddingTag);
 
+		const StructWrapper Interface = E.Interface.Cast<UEStruct>();
+
 		Out += ", public ";
-		Out += GetStructPrefixedName(StructWrapper(E.Interface.Cast<UEStruct>()));
+		Out += Interface.IsCyclicWithPackage(PackageIndex) ? GetCycleFixupType(Interface, true) : GetStructPrefixedName(Interface);
 	}
 
 	return Out;
@@ -170,9 +172,10 @@ void CppGenerator::EmitInterfaceMIStaticAsserts(const StructWrapper& Struct, con
 		if (Interface.bImplementedByK2 || !Interface.InterfaceClass)
 			continue;
 
-		const UEClass InterfaceNameGivingClass = Interface.InterfaceClass;
+		const StructWrapper InterfaceNameGivingClass = Interface.InterfaceClass;
 
-		const std::string InterfacePrefixedName = StructWrapper(InterfaceNameGivingClass).GetUniqueName().first;
+		const bool bIsCyclic = InterfaceNameGivingClass.IsCyclicWithPackage(Struct.GetUnrealStruct().GetPackageIndex());
+		const std::string InterfacePrefixedName = bIsCyclic ? GetCycleFixupType(InterfaceNameGivingClass, true) : InterfaceNameGivingClass.GetUniqueName().first;
 		
 		AssertionFile << std::format("static_assert(GetInterfaceOffset<{0}, {1}>() == 0x{2:04X}, \"Wrong interface VFT offset for '{0}::{1}'\");{3}", UniqueName, InterfacePrefixedName, Interface.PointerOffset, NewLineString);
 	}
@@ -495,6 +498,7 @@ std::string CppGenerator::GenerateSingleFunction(const FunctionWrapper& Func, co
 	std::string ParamAssignments;
 	std::string OutPtrAssignments;
 	std::string OutRefAssignments;
+	std::string ReturnValueString;
 
 	const bool bHasParams = !FuncInfo.UnrealFuncParams.empty();
 	bool bHasParamsToInit = false;
@@ -506,7 +510,10 @@ std::string CppGenerator::GenerateSingleFunction(const FunctionWrapper& Func, co
 		ParamDescriptionCommentString += std::format("// {:{}}{:{}}({})\n", PInfo.Type, 40, PInfo.Name, 55, StringifyPropertyFlags(PInfo.PropFlags));
 
 		if (PInfo.bIsRetParam)
+		{
+			ReturnValueString = std::format("\n\n\treturn Parms.{};", PInfo.Name);
 			continue;
+		}
 
 		if (PInfo.bIsOutPtr)
 		{
@@ -538,10 +545,6 @@ std::string CppGenerator::GenerateSingleFunction(const FunctionWrapper& Func, co
 	constexpr const char* RestoreFunctionFlagsString = R"(
 
 	Func->FunctionFlags = Flgs;)";
-
-	constexpr const char* ReturnValueString = R"(
-
-	return Parms.ReturnValue;)";
 
 	UEFunction UnrealFunc = Func.GetUnrealFunction();
 
@@ -645,7 +648,7 @@ R"(	static class UFunction* Func = nullptr;
 , bIsNativeFunc ? RestoreFunctionFlagsString : ""
 , bHasOutRefParamsToInit ? OutRefAssignments : ""
 , bHasOutPtrParamsToInit ? OutPtrAssignments : ""
-, !FuncInfo.bIsReturningVoid ? ReturnValueString : "");
+, ReturnValueString);
 
 	FunctionFile << FunctionImplementation;
 
@@ -956,7 +959,7 @@ void CppGenerator::GenerateStruct(const StructWrapper& Struct, StreamType& Struc
 	if (!bIsThisInterface && bHasValidSuper)
 		IfaceMI = ComputeInterfaceMI(Struct, UnalignedSuperSize);
 
-	const std::string IfaceInheritanceStr = GetInterfaceInheritanceString(IfaceMI);
+	const std::string IfaceInheritanceStr = GetInterfaceInheritanceString(IfaceMI, PackageIndex);
 
 	std::string FallbackComment;
 	if (!IfaceMI.bIsViable && !IfaceMI.FallbackReason.empty() && Struct.IsUnrealStruct() && !bIsThisInterface && Struct.HasNativeInterfaces())
@@ -1207,6 +1210,9 @@ std::string CppGenerator::GetCycleFixupType(const StructWrapper& Struct, bool bI
 	/* For structs the fixup is always the same, so we handle them before classes */
 	if (!Struct.IsClass())
 		return std::format("TStructCycleFixup<struct {}, 0x{:04X}, 0x{:02X}>", Name, OwnSize, Align);
+
+	if (Struct.IsInterface())
+		return std::format("TInterfaceCycleFixup<class {}>", Name);
 
 	const bool bIsActor = Struct.GetUnrealStruct().IsA(EClassCastFlags::Actor);
 
@@ -2258,6 +2264,12 @@ void CppGenerator::InitPredefinedMembers()
 			.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 		},
 	};
+
+	/* We only search for FieldMask and expect the other members right before it. Some games (e.g. Fortnite bruh -.-) use a different order, so only FieldMask is correct. */
+	const bool bIsOrderChanged = Off::BoolProperty::Base < Off::InSDK::Properties::PropertySize;
+
+	if (bIsOrderChanged)
+		BoolPropertyMembers = { BoolPropertyMembers.back() };
 
 	std::vector<PredefinedMember> ObjectPropertyBaseMembers =
 	{
@@ -6492,6 +6504,16 @@ using TObjectBasedCycleFixup = CyclicDependencyFixupImpl::TCyclicClassFixup<Unde
 
 template<typename UnderlayingClassType, int32 Size, int32 Align = 0x8>
 using TActorBasedCycleFixup = CyclicDependencyFixupImpl::TCyclicClassFixup<UnderlayingClassType, Size, Align, class AActor>;
+
+/* Contains the vtable of an interface which isn't defined yet. For interfaces from cyclic packages. */
+template<typename UnderlayingInterfaceType>
+struct TInterfaceCycleFixup
+{
+	void* VTable;
+
+	UnderlayingInterfaceType*       GetTyped()       { return reinterpret_cast<      UnderlayingInterfaceType*>(this); }
+	const UnderlayingInterfaceType* GetTyped() const { return reinterpret_cast<const UnderlayingInterfaceType*>(this); }
+};
 )";
 
 	WriteFileEnd(BasicHpp, EFileType::BasicHpp);
@@ -6608,12 +6630,28 @@ namespace UC
 
 		template<typename SparseArrayElementType>
 		using TSparseArrayIterator = TContainerIterator<TSparseArray<SparseArrayElementType>>;
+)";
 
+	if (Settings::Internal::bUseCompactSet)
+	{
+		UEContainersHeader << R"(
+		template<typename SetElementType>
+		using TSetIterator = TArrayIterator<SetElementType>;
+
+		template<typename KeyElementType, typename ValueElementType>
+		using TMapIterator = TArrayIterator<TPair<KeyElementType, ValueElementType>>;)";
+	}
+	else
+	{
+		UEContainersHeader << R"(
 		template<typename SetElementType>
 		using TSetIterator = TContainerIterator<TSet<SetElementType>>;
 
 		template<typename KeyElementType, typename ValueElementType>
-		using TMapIterator = TContainerIterator<TMap<KeyElementType, ValueElementType>>;
+		using TMapIterator = TContainerIterator<TMap<KeyElementType, ValueElementType>>;)";
+	}
+
+	UEContainersHeader << R"(
 	}
 
 
@@ -7214,7 +7252,51 @@ namespace UC
 		template<typename T> friend Iterators::TSparseArrayIterator<T> begin(const TSparseArray& Array);
 		template<typename T> friend Iterators::TSparseArrayIterator<T> end  (const TSparseArray& Array);
 	};
+)";
 
+	if (Settings::Internal::bUseCompactSet)
+	{
+		UEContainersHeader << R"(
+	template<typename SetElementType>
+	class TSet
+	{
+	private:
+		TArray<SetElementType> Elements;
+
+	public:
+		TSet() = default;
+
+		TSet(TSet&&) = default;
+		TSet(const TSet&) = default;
+
+	public:
+		TSet& operator=(TSet&&) = default;
+		TSet& operator=(const TSet&) = default;
+
+	public:
+		inline int32 NumAllocated() const { return Elements.Num(); }
+
+		inline int32 Num() const { return Elements.Num(); }
+		inline int32 Max() const { return Elements.Max(); }
+
+		inline bool IsValidIndex(int32 Index) const { return Elements.IsValidIndex(Index); }
+
+		inline bool IsValid() const { return Elements.IsValid(); }
+
+	public:
+		const TArray<SetElementType>& GetElements() const { return Elements; }
+
+	public:
+		inline       SetElementType& operator[] (int32 Index)       { return Elements[Index]; }
+		inline const SetElementType& operator[] (int32 Index) const { return Elements[Index]; }
+
+		inline bool operator==(const TSet<SetElementType>& Other) const { return Elements == Other.Elements; }
+		inline bool operator!=(const TSet<SetElementType>& Other) const { return Elements != Other.Elements; }
+	};)";
+	}
+	else
+	{
+		UEContainersHeader << R"(
 	template<typename SetElementType>
 	class TSet
 	{
@@ -7270,7 +7352,10 @@ namespace UC
 	public:
 		template<typename T> friend Iterators::TSetIterator<T> begin(const TSet& Set);
 		template<typename T> friend Iterators::TSetIterator<T> end  (const TSet& Set);
-	};
+	};)";
+	}
+
+	UEContainersHeader << R"(
 
 	template<typename KeyElementType, typename ValueElementType>
 	class TMap
@@ -7294,8 +7379,20 @@ namespace UC
 
 		inline bool IsValid() const { return Elements.IsValid(); }
 
-	public:
-		const ContainerImpl::FBitArray& GetAllocationFlags() const { return Elements.GetAllocationFlags(); }
+	public:)";
+
+	if (Settings::Internal::bUseCompactSet)
+	{
+		UEContainersHeader << R"(
+		const TArray<ElementType>& GetElements() const { return Elements.GetElements(); })";
+	}
+	else
+	{
+		UEContainersHeader << R"(
+		const ContainerImpl::FBitArray& GetAllocationFlags() const { return Elements.GetAllocationFlags(); })";
+	}
+
+	UEContainersHeader << R"(
 
 	public:
 		inline decltype(auto) Find(const KeyElementType& Key, bool(*Equals)(const KeyElementType& LeftKey, const KeyElementType& RightKey))
@@ -7483,7 +7580,23 @@ namespace UC
 
 	template<typename T> inline Iterators::TSparseArrayIterator<T> begin(const TSparseArray<T>& Array) { return Iterators::TSparseArrayIterator<T>(Array, Array.GetAllocationFlags(), 0); }
 	template<typename T> inline Iterators::TSparseArrayIterator<T> end  (const TSparseArray<T>& Array) { return Iterators::TSparseArrayIterator<T>(Array, Array.GetAllocationFlags(), Array.NumAllocated()); }
+)";
 
+	if (Settings::Internal::bUseCompactSet)
+	{
+		UEContainersHeader << R"(
+	template<typename T> inline Iterators::TSetIterator<T> begin(const TSet<T>& Set) { return Iterators::TSetIterator<T>(Set.GetElements(), 0); }
+	template<typename T> inline Iterators::TSetIterator<T> end  (const TSet<T>& Set) { return Iterators::TSetIterator<T>(Set.GetElements(), Set.Num()); }
+
+	template<typename T0, typename T1> inline Iterators::TMapIterator<T0, T1> begin(const TMap<T0, T1>& Map) { return Iterators::TMapIterator<T0, T1>(Map.GetElements(), 0); }
+	template<typename T0, typename T1> inline Iterators::TMapIterator<T0, T1> end  (const TMap<T0, T1>& Map) { return Iterators::TMapIterator<T0, T1>(Map.GetElements(), Map.Num()); }
+
+	static_assert(sizeof(TSet<int32>) == sizeof(TArray<int32>), "TSet has a wrong size!");
+	static_assert(sizeof(TMap<int32, int32>) == sizeof(TArray<int32>), "TMap has a wrong size!");)";
+	}
+	else
+	{
+		UEContainersHeader << R"(
 	template<typename T> inline Iterators::TSetIterator<T> begin(const TSet<T>& Set) { return Iterators::TSetIterator<T>(Set, Set.GetAllocationFlags(), 0); }
 	template<typename T> inline Iterators::TSetIterator<T> end  (const TSet<T>& Set) { return Iterators::TSetIterator<T>(Set, Set.GetAllocationFlags(), Set.NumAllocated()); }
 
@@ -7498,7 +7611,10 @@ namespace UC
 	static_assert(sizeof(TArray<int32>) == 0x0C, "TArray has a wrong size!");
 	static_assert(sizeof(TSet<int32>) == 0x3C, "TSet has a wrong size!");
 	static_assert(sizeof(TMap<int32, int32>) == 0x3C, "TMap has a wrong size!");
-#endif
+#endif)";
+	}
+
+	UEContainersHeader << R"(
 
 #ifndef IMPORT_CPP_SDK_INTO_IDA
 }
@@ -9137,6 +9253,8 @@ void CppGenerator::GenerateSDKTestScript(StreamType& TestScript)
 	* 4. Compiles the SDK with MSVC
 	* 5. Compiles the SDK with Clang
 	*/
+	TestScript << std::format("ARCHITECTURE = \"{}\"\n", Platform::Is32Bit() ? "Win32" : "x64");
+
 	TestScript << R"DEL(
 #!/usr/bin/env python3
 
@@ -9373,7 +9491,7 @@ def build_toolchain(
         "-G",
         generator,
         "-A",
-        "x64",
+        ARCHITECTURE,
         f"-DSDK_ROOT={sdk_root}",
         f"-DCMAKE_RUNTIME_OUTPUT_DIRECTORY={output_dir}",
         f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={output_dir}",

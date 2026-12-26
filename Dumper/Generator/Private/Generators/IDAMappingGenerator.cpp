@@ -570,8 +570,8 @@ uint32 IDAMappingGenerator::GeneratePredefinedTypes(std::stringstream& StructDat
 	}
 
 	// too lazy to properly impl TMap & TSet (TODO: do that pls?)
-	AddPredef("TMap", sizeof(TMap<int, int>), alignof(TMap<int, int>));
-	AddPredef("TSet", sizeof(TSet<int>),      alignof(TSet<int>));
+	AddPredef("TMap", Settings::Internal::bUseCompactSet ? sizeof(TArray<int>) : sizeof(TMap<int, int>), alignof(TMap<int, int>));
+	AddPredef("TSet", Settings::Internal::bUseCompactSet ? sizeof(TArray<int>) : sizeof(TSet<int>), alignof(TSet<int>));
 
 	// TFieldPath: { FField* ResolvedField; TWeakObjectPtr<UStruct> ResolvedOwner; TArray<FName> Path; }
 	{

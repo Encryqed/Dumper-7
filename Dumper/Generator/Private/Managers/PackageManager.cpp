@@ -409,7 +409,15 @@ void PackageManager::HelperMarkStructDependenciesOfPackage(UEStruct Struct, int3
 	}
 
 	if (bIsClass)
+	{
+		for (const FImplementedInterface& Interface : Struct.Cast<UEClass>().GetImplementedInterfaces())
+		{
+			if (Interface.InterfaceClass && Interface.InterfaceClass.GetPackageIndex() == RequiredPackageIdx)
+				StructManager::PackageManagerSetCycleForStruct(Interface.InterfaceClass.GetIndex(), OwnPackageIdx);
+		}
+
 		return;
+	}
 
 	for (UEProperty Child : Struct.GetProperties())
 	{
