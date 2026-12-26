@@ -652,31 +652,21 @@ void InializeUEnumSettings(const void* EnumObj, const uint32 UEnumNumValuesOffse
 
 	const uint8* ArrayAddress = static_cast<const uint8*>(EnumObj) + UEnumNumValuesOffset - sizeof(void*);
 
-	// UE4.14 and lower store the value as uint8, on 32bit this makes the elements smaller
-	if constexpr (Platform::Is32Bit())
+	auto InitEnumSettings = []<typename NameType>(const TArray<TPair<NameType, int64>>&ArrayOfNameValuePairs)
 	{
-		const auto& SmallValues = *reinterpret_cast<const TArray<TPair<Name08Byte, int32>>*>(ArrayAddress);
+		// UE4.15 changed the value from uint8 to int64 and added UEnumProperty
+		const bool bHasInt64Values = Settings::Internal::bUseFProperty || ObjectArray::FindClassFast("EnumProperty");
 
-		if (static_cast<uint8>(SmallValues[1].Second) == 1 && static_cast<uint8>(SmallValues[2].Second) == 2)
+		if (bHasInt64Values && ArrayOfNameValuePairs[1].Second == 1)
+			return;
+
+		// UE4.9 to UE4.14 store the value as uint8, the bytes after it can contain garbage
+		const auto& SmallValues = reinterpret_cast<const TArray<TPair<NameType, uintptr_t>>&>(ArrayOfNameValuePairs);
+
+		if (static_cast<uint8>(SmallValues[0].Second) == 0 && static_cast<uint8>(SmallValues[1].Second) == 1 && static_cast<uint8>(SmallValues[2].Second) == 2)
 		{
 			Settings::Internal::bIsSmallEnumValue = true;
 			return;
-		}
-	}
-
-	auto InitEnumSettings = []<typename NameType>(const TArray<TPair<NameType, int64>>&ArrayOfNameValuePairs)
-	{
-		if (ArrayOfNameValuePairs[1].Second == 1)
-			return;
-
-		if constexpr (Settings::EngineCore::bCheckEnumNamesInUEnum)
-		{
-			if (static_cast<uint8>(ArrayOfNameValuePairs[1].Second) == 1 && static_cast<uint8>(ArrayOfNameValuePairs[2].Second) == 2)
-			{
-
-				Settings::Internal::bIsSmallEnumValue = true;
-				return;
-			}
 		}
 
 		Settings::Internal::bIsEnumNameOnly = true;

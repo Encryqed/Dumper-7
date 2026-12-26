@@ -556,26 +556,6 @@ std::vector<std::pair<FName, int64>> UEEnum::GetNameValuePairs() const
 		return Ret;
 	};
 
-	if constexpr (Settings::EngineCore::bCheckEnumNamesInUEnum)
-	{
-		static auto SetIsNamesOnlyIfDevsTookCrack = [&]<typename NameType>(const TArray<TPair<NameType, UInt8As64>>&EnumNames)
-		{
-			/* This is a hacky workaround for UEnum::Names which sometimes store the enum-value and sometimes don't. I've seen much of UE, but what drugs did some devs take???? */
-			//Settings::Internal::bIsEnumNameOnly = EnumNames[0].Second != 0 || EnumNames[1].Second != 1;
-			// TODO (encryqed): Bruder was??? fix das mal iwi das geht nur durch hardcode idk frag fisch 
-			Settings::Internal::bIsEnumNameOnly = false;
-		};
-
-		if (Settings::Internal::bUseCasePreservingName)
-		{
-			SetIsNamesOnlyIfDevsTookCrack(*reinterpret_cast<TArray<TPair<Name16Byte, UInt8As64>>*>(Object + Off::UEnum::Names));
-		}
-		else
-		{
-			SetIsNamesOnlyIfDevsTookCrack(*reinterpret_cast<TArray<TPair<Name08Byte, UInt8As64>>*>(Object + Off::UEnum::Names));
-		}
-	}
-
 	if (Settings::Internal::bIsEnumNameOnly)
 	{
 		if (Settings::Internal::bUseCasePreservingName)
@@ -585,7 +565,7 @@ std::vector<std::pair<FName, int64>> UEEnum::GetNameValuePairs() const
 	}
 	else
 	{
-		/* This only applies very very rarely on weird UE4.13 or UE4.14 games where the devs didn't know what they were doing. */
+		/* UE4.9 to UE4.14 */
 		if (Settings::Internal::bIsSmallEnumValue)
 		{
 			if (Settings::Internal::bUseCasePreservingName)

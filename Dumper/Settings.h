@@ -32,9 +32,6 @@ namespace Settings
 
 	namespace EngineCore
 	{
-		/* A special setting to fix UEnum::Names where the type is sometimes TArray<FName> and sometimes TArray<TPair<FName, Some8BitData>> */
-		constexpr bool bCheckEnumNamesInUEnum = false;
-
 		/* Enables support for TEncryptedObjectProperty */
 		constexpr bool bEnableEncryptedObjectPropertySupport = false;
 	}
@@ -183,6 +180,9 @@ R"(
 
 		/* Whether this game uses uint8 for UEProperty::ArrayDim, instead of int32 */
 		inline bool bUseUint8ArrayDim = false;
+
+		/* Whether this game was built with UE_USE_COMPACT_SET_AS_DEFAULT (UE5.7+), which gives TSet and TMap the same layout as TArray (0x10 instead of 0x50 bytes) */
+		inline bool bUseCompactSet = false;
 	}
 
 	extern void InitWeakObjectPtrSettings();
@@ -190,4 +190,5 @@ R"(
 
 	extern void InitObjectPtrPropertySettings();
 	extern void InitArrayDimSizeSettings();
+	extern void InitCompactSetSettings();
 }
