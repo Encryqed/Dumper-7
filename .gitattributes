@@ -1,2 +1,5 @@
+*.cpp text
+*.h text
+
 Dumper/ExternalDependencies/* linguist-vendored
 ExternalDependencies/* linguist-vendored
